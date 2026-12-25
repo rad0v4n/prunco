@@ -11,11 +11,11 @@ import (
 	"os/signal"
 	"time"
 
-	"prunapp/internal/api"
-	"prunapp/internal/fio"
-	"prunapp/internal/poller"
-	"prunapp/internal/store"
-	"prunapp/web"
+	"prunco/internal/api"
+	"prunco/internal/fio"
+	"prunco/internal/poller"
+	"prunco/internal/store"
+	"prunco/web"
 )
 
 func main() {

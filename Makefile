@@ -4,10 +4,10 @@ web:
 	cd web && npm install && npm run build
 
 build: web
-	go build -o prunapp .
+	go build -o prunco .
 
 run: build
-	./prunapp
+	./prunco
 
 test:
 	go test ./... && cd web && npm test

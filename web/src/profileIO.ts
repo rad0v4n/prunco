@@ -47,7 +47,7 @@ export function parseBundle(text: string): Bundle {
   } catch {
     throw new Error('Not a valid JSON file')
   }
-  if (!isObj(raw) || raw.version !== 1) throw new Error('Not a PrUn Companion profile file')
+  if (!isObj(raw) || raw.version !== 1) throw new Error('Not a Prunco profile file')
   const { profile, basesEnabled, contracts, alerts } = raw
   if (!isObj(profile) || !isStr(profile.user) || !optStr(profile.key)) throw new Error('Invalid profile section')
   if (!isObj(basesEnabled) || !Object.values(basesEnabled).every((v) => typeof v === 'boolean')) throw new Error('Invalid bases section')

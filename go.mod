@@ -1,3 +1,3 @@
-module prunapp
+module prunco
 
 go 1.24

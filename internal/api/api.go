@@ -12,9 +12,9 @@ import (
 	"strings"
 	"sync"
 
-	"prunapp/internal/fio"
-	"prunapp/internal/poller"
-	"prunapp/internal/store"
+	"prunco/internal/fio"
+	"prunco/internal/poller"
+	"prunco/internal/store"
 )
 
 type Server struct {

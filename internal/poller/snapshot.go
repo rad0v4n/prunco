@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"prunapp/internal/fio"
-	"prunapp/internal/store"
+	"prunco/internal/fio"
+	"prunco/internal/store"
 )
 
 type Base struct {

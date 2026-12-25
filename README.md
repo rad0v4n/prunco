@@ -1,4 +1,4 @@
-# PrUn Companion
+# Prunco
 
 Local Prosperous Universe tool: Go backend (FIO proxy/cache) + React frontend, served at http://localhost:8080 and reachable from other devices on the network (the startup log prints the LAN URL; use `-addr 127.0.0.1:8080` to restrict it to this machine). The connection is plain HTTP and browser storage is per device, so use profile export/import to copy settings to another device.
 

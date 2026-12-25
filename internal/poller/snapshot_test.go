@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"prunapp/internal/fio"
-	"prunapp/internal/store"
+	"prunco/internal/fio"
+	"prunco/internal/store"
 )
 
 func ms(v int64) *int64 { return &v }

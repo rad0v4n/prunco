@@ -1,4 +1,4 @@
-PRUN COMPANION - DEVELOPMENT NOTES
+Prunco - DEVELOPMENT NOTES
 ==================================
 
 Local web app for Prosperous Universe, built on FIO (https://rest.fnar.net).
@@ -15,7 +15,7 @@ Frontend only: cd web && npm run build && npm test
 Notes:
 - `vite build` deletes web/dist/.gitkeep; web/embed.go (//go:embed all:dist) needs dist to exist.
 - NixOS: for curl against FIO use `export SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt`.
-- Go 1.24+ (module `prunapp`), Node 24.
+- Go 1.24+ (module `prunco`), Node 24.
 
 LAYOUT
 ------
