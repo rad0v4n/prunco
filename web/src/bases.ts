@@ -52,3 +52,10 @@ export function endsBeforeMidnight(finishesAt: number | undefined, now: number):
   midnight.setHours(24, 0, 0, 0)
   return finishesAt < midnight.getTime()
 }
+
+// A repeating order restarts on its own, so a finish time that has passed since the last pull
+// moves on to the next cycle instead of showing as done.
+export function nextFinish(finishesAt: number | undefined, cycleMs: number | undefined, now: number): number | undefined {
+  if (finishesAt === undefined || !cycleMs || cycleMs <= 0 || finishesAt > now) return finishesAt
+  return finishesAt + (Math.floor((now - finishesAt) / cycleMs) + 1) * cycleMs
+}

@@ -1,4 +1,4 @@
-import { endsBeforeMidnight, formatFinish, burnLevel, sortByBurn } from '../bases'
+import { endsBeforeMidnight, formatFinish, nextFinish, burnLevel, sortByBurn } from '../bases'
 import type { Base, Burn, Materials } from '../types'
 import { MaterialTag } from './MaterialTag'
 import { Icon } from './Icon'
@@ -10,6 +10,7 @@ const incoming = (b: Base) =>
   Object.entries(b.incoming ?? {}).filter(([, v]) => v.amount > 0).sort(([a], [c]) => a.localeCompare(c))
 
 function Table({ title, bases, materials, now }: { title: string; bases: Base[]; materials: Materials; now: number }) {
+  const fin = (at?: number, cycle?: number) => nextFinish(at, cycle, now)
   return (
     <>
       <h2 className="section">{title}</h2>
@@ -28,7 +29,7 @@ function Table({ title, bases, materials, now }: { title: string; bases: Base[];
           </thead>
           <tbody>
             {sortByBurn(bases).map((b) => (
-              <tr key={b.planetId} title={b.planetId} className={b.lines.running < b.lines.total ? 'unused' : ''}>
+              <tr key={b.planetId} title={b.planetId} className={`${b.lines.running < b.lines.total ? 'unused' : ''} ${incoming(b).length > 2 ? 'dense' : ''}`}>
                 <td className="bname">
                   {b.planetName}
                   {b.lines.running < b.lines.total && (
@@ -39,9 +40,9 @@ function Table({ title, bases, materials, now }: { title: string; bases: Base[];
                 <td className={`cnum ${cls(b.productionBurn)}`} title={b.productionBurn?.ticker}>{days(b.productionBurn)}</td>
                 <td className="cnum">
                   {incoming(b).length === 0
-                    ? <span className={endsBeforeMidnight(b.finishesAt, now) ? 'low' : ''}>{formatFinish(b.finishesAt, now)}</span>
+                    ? <span className={endsBeforeMidnight(fin(b.finishesAt, b.finishesCycleMs), now) ? 'low' : ''}>{formatFinish(fin(b.finishesAt, b.finishesCycleMs), now)}</span>
                     : incoming(b).map(([t, v]) => (
-                      <span key={t} className={`inc ${endsBeforeMidnight(v.finishesAt, now) ? 'low' : ''}`}>{formatFinish(v.finishesAt, now)}</span>
+                      <span key={t} className={`inc ${endsBeforeMidnight(fin(v.finishesAt, v.cycleMs), now) ? 'low' : ''}`}>{formatFinish(fin(v.finishesAt, v.cycleMs), now)}</span>
                     ))}
                 </td>
                 <td className="cnum incoming">

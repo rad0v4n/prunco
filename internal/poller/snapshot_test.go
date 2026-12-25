@@ -110,3 +110,15 @@ func TestCurrencyBalances(t *testing.T) {
 		t.Fatal("expected nil")
 	}
 }
+
+func TestRecurringCompletionRollsForward(t *testing.T) {
+	past, d := int64(1000), int64(300)
+	o := fio.ProductionOrder{CompletionEpochMs: &past, DurationMs: d, Recurring: true}
+	if at, _ := completion(o, 1700); at != 1900 {
+		t.Fatalf("got %d", at)
+	}
+	o.Recurring = false
+	if at, _ := completion(o, 1700); at != 1000 {
+		t.Fatalf("non-recurring must stay: %d", at)
+	}
+}

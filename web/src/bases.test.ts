@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { burnLevel, endsBeforeMidnight, flagOn, formatBurn, formatFinish, isLease, sortByBurn, toggleAll } from './bases'
+import { burnLevel, nextFinish, endsBeforeMidnight, flagOn, formatBurn, formatFinish, isLease, sortByBurn, toggleAll } from './bases'
 import type { Base } from './types'
 
 const base = (id: string, burn?: number) =>
@@ -40,5 +40,10 @@ describe('bases helpers', () => {
     expect(burnLevel({ days: 7 })).toBe('warn')
     expect(burnLevel({ days: 7.1 })).toBe('')
     expect(burnLevel(undefined)).toBe('')
+  })
+  it('rolls repeating orders forward to their next completion', () => {
+    expect(nextFinish(1000, 300, 1700)).toBe(1900)
+    expect(nextFinish(1000, undefined, 1700)).toBe(1000)
+    expect(nextFinish(2000, 300, 1700)).toBe(2000)
   })
 })

@@ -5,6 +5,7 @@ import { AlertsMenu } from './components/AlertsMenu'
 import { ContractsMenu, ContractsPanel } from './components/Contracts'
 import { BasesPanel } from './components/BasesPanel'
 import { BasesMenu, ProfileMenu, ViewMenu } from './components/Menus'
+import { HoverTip } from './components/HoverTip'
 import { Icon } from './components/Icon'
 import { MaterialTag } from './components/MaterialTag'
 import { UniverseMap } from './components/UniverseMap'
@@ -165,24 +166,26 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
         </div>
         <div className="totals">
           {snapshot?.ica !== undefined && (
-            <span className="total-item ica has-tip">
+            <HoverTip
+              className="ica"
+              tip={Object.entries(snapshot.currencies ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([c, v]) => (
+                <Fragment key={c}><span>{c}</span><b>{Math.round(v).toLocaleString()}</b></Fragment>
+              ))}
+            >
               <Icon name="coin" size={16} /> {snapshot.ica.toLocaleString(undefined, { maximumFractionDigits: 0 })} ICA
-              <span className="tip">
-                {Object.entries(snapshot.currencies ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([c, v]) => (
-                  <Fragment key={c}><span>{c}</span><b>{Math.round(v).toLocaleString()}</b></Fragment>
-                ))}
-              </span>
-            </span>
+            </HoverTip>
           )}
           {totals.map((t) => (
-            <span key={t.ticker} className="total-item has-tip">
-              <MaterialTag ticker={t.ticker} materials={materials} /> {t.amount.toLocaleString()}
-              <span className="tip">
+            <HoverTip
+              key={t.ticker}
+              tip={<>
                 <span>Now</span><b>{t.amount.toLocaleString()}</b>
                 <span>Incoming</span><b className="plus">+{Math.round(t.incoming).toLocaleString()}</b>
                 <span>After orders</span><b>{Math.round(t.amount + t.incoming).toLocaleString()}</b>
-              </span>
-            </span>
+              </>}
+            >
+              <MaterialTag ticker={t.ticker} materials={materials} /> {t.amount.toLocaleString()}
+            </HoverTip>
           ))}
         </div>
         <div className="right">

@@ -26,8 +26,9 @@ export interface Base {
   produced: string[]
   storage: Record<string, number>
   lines: { total: number; running: number }
-  incoming?: Record<string, { amount: number; finishesAt?: number }>
+  incoming?: Record<string, { amount: number; finishesAt?: number; cycleMs?: number }>
   finishesAt?: number
+  finishesCycleMs?: number
   workforceBurn?: Burn
   productionBurn?: Burn
 }

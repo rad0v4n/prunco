@@ -22,11 +22,12 @@ type Base struct {
 	Produced   []string           `json:"produced"` // everything this base has made so far
 	Storage    map[string]float64 `json:"storage"`
 
-	Lines          Lines                `json:"lines"`
-	Incoming       map[string]*Incoming `json:"incoming"`                 // materials the running orders will produce
-	FinishesAt     *int64               `json:"finishesAt,omitempty"`     // epoch ms when the running orders are all done
-	WorkforceBurn  *Burn                `json:"workforceBurn,omitempty"`  // days of workforce supplies left
-	ProductionBurn *Burn                `json:"productionBurn,omitempty"` // days of production inputs left
+	Lines           Lines                `json:"lines"`
+	Incoming        map[string]*Incoming `json:"incoming"` // materials the running orders will produce
+	FinishesCycleMs *int64               `json:"finishesCycleMs,omitempty"`
+	FinishesAt      *int64               `json:"finishesAt,omitempty"`     // epoch ms when the running orders are all done
+	WorkforceBurn   *Burn                `json:"workforceBurn,omitempty"`  // days of workforce supplies left
+	ProductionBurn  *Burn                `json:"productionBurn,omitempty"` // days of production inputs left
 }
 
 type Snapshot struct {
@@ -160,7 +161,7 @@ func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.Prod
 			}
 		}
 
-		lines, finish, prodBurn, incoming := lineStats(siteLines, storage)
+		lines, finish, finishCycle, prodBurn, incoming := lineStats(siteLines, storage, now.UnixMilli())
 		snap.Bases = append(snap.Bases, Base{
 			SiteID:     site.SiteID,
 			PlanetID:   id,
@@ -172,11 +173,12 @@ func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.Prod
 			Produced:   sortedKeys(h.Outputs),
 			Storage:    storage,
 
-			Lines:          lines,
-			FinishesAt:     finish,
-			Incoming:       incoming,
-			WorkforceBurn:  workforceBurn(wf, site.SiteID, id, storage),
-			ProductionBurn: prodBurn,
+			Lines:           lines,
+			FinishesAt:      finish,
+			FinishesCycleMs: finishCycle,
+			Incoming:        incoming,
+			WorkforceBurn:   workforceBurn(wf, site.SiteID, id, storage),
+			ProductionBurn:  prodBurn,
 		})
 	}
 	sort.Slice(snap.Bases, func(i, j int) bool { return snap.Bases[i].PlanetName < snap.Bases[j].PlanetName })
