@@ -14,6 +14,7 @@ export interface Universe { systems: System[] }
 export interface Material { ticker: string; name: string; category: string; weight: number; volume: number }
 export type Materials = Record<string, Material>
 
+export interface Burn { days: number; ticker: string }
 export interface Base {
   siteId: string
   planetId: string
@@ -24,6 +25,10 @@ export interface Base {
   making: boolean
   produced: string[]
   storage: Record<string, number>
+  lines: { total: number; running: number }
+  finishesAt?: number
+  workforceBurn?: Burn
+  productionBurn?: Burn
 }
 export interface Snapshot { user: string; lastPull: string; bases: Base[]; ica?: number }
 

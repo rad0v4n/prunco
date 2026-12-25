@@ -24,7 +24,7 @@ func TestBuildSnapshotFallsBackToLastMade(t *testing.T) {
 		Inputs:  []fio.MaterialAmount{{MaterialTicker: "H2O"}},
 		Outputs: []fio.MaterialAmount{{MaterialTicker: "GRN"}}, StartedEpochMs: ms(1),
 	}}}}
-	s := BuildSnapshot("u", now, sites, prod, stor, hist)
+	s := BuildSnapshot("u", now, sites, prod, stor, nil, hist)
 	b := s.Bases[0]
 	if !b.Making || !reflect.DeepEqual(b.Outputs, []string{"GRN"}) || !reflect.DeepEqual(b.Inputs, []string{"H2O"}) {
 		t.Fatalf("active: %+v", b)
@@ -33,7 +33,7 @@ func TestBuildSnapshotFallsBackToLastMade(t *testing.T) {
 		t.Fatalf("system/storage: %+v", b)
 	}
 
-	s = BuildSnapshot("u", now, sites, nil, stor, hist)
+	s = BuildSnapshot("u", now, sites, nil, stor, nil, hist)
 	b = s.Bases[0]
 	if b.Making || !reflect.DeepEqual(b.Outputs, []string{"GRN"}) || !reflect.DeepEqual(b.Produced, []string{"GRN"}) {
 		t.Fatalf("idle fallback: %+v", b)
@@ -51,5 +51,45 @@ func TestICABalance(t *testing.T) {
 	})
 	if got == nil || *got != 100 {
 		t.Fatalf("got %v, want 100", got)
+	}
+}
+
+func TestBurnAndLines(t *testing.T) {
+	const day = 24 * 60 * 60 * 1000
+	sites := []fio.Site{{SiteID: "s1", PlanetIdentifier: "VH-331a", PlanetName: "Promitor"}}
+	stor := []fio.StorageBlock{{AddressableID: "s1", Type: "STORE", StorageItems: []fio.StorageItem{
+		{MaterialTicker: "RAT", MaterialAmount: 30}, {MaterialTicker: "DW", MaterialAmount: 100}, {MaterialTicker: "H2O", MaterialAmount: 60},
+	}}}
+	wf := []fio.PlanetWorkforce{{SiteID: "s1", Workforces: []fio.WorkforceLevel{
+		{WorkforceNeeds: []fio.WorkforceNeed{{MaterialTicker: "RAT", UnitsPerInterval: 10}, {MaterialTicker: "DW", UnitsPerInterval: 5}}},
+		{WorkforceNeeds: []fio.WorkforceNeed{{MaterialTicker: "RAT", UnitsPerInterval: 5}}},
+	}}}
+	started, c1, c2 := int64(1), int64(5*day), int64(9*day)
+	prod := []fio.ProductionLine{
+		{SiteID: "s1", Capacity: 3, Orders: []fio.ProductionOrder{
+			{Inputs: []fio.MaterialAmount{{MaterialTicker: "H2O", MaterialAmount: 20}}, StartedEpochMs: &started, CompletionEpochMs: &c1, DurationMs: day},
+			// queued: counts for consumption but must not move finishesAt
+			{Inputs: []fio.MaterialAmount{{MaterialTicker: "H2O", MaterialAmount: 20}}, CompletionEpochMs: &c2, DurationMs: day},
+		}},
+		{SiteID: "s1", Orders: []fio.ProductionOrder{{StartedEpochMs: &started, IsHalted: true, CompletionEpochMs: &c2, DurationMs: day}}},
+	}
+	b := BuildSnapshot("u", time.Now(), sites, prod, stor, wf, map[string]*store.BaseHistory{}).Bases[0]
+	if b.Lines.Total != 3 || b.Lines.Running != 1 {
+		t.Fatalf("lines: %+v", b.Lines)
+	}
+	if b.FinishesAt == nil || *b.FinishesAt != c1 {
+		t.Fatalf("finish: %v", b.FinishesAt)
+	}
+	if b.WorkforceBurn == nil || b.WorkforceBurn.Ticker != "RAT" || b.WorkforceBurn.Days != 2 {
+		t.Fatalf("workforce burn: %+v", b.WorkforceBurn)
+	}
+	// 40 H2O per 2-day cycle = 20/day, 60 in stock
+	if b.ProductionBurn == nil || b.ProductionBurn.Ticker != "H2O" || b.ProductionBurn.Days != 3 {
+		t.Fatalf("production burn: %+v", b.ProductionBurn)
+	}
+
+	b = BuildSnapshot("u", time.Now(), sites, nil, stor, nil, map[string]*store.BaseHistory{}).Bases[0]
+	if b.WorkforceBurn != nil || b.ProductionBurn != nil || b.FinishesAt != nil || b.Lines.Total != 0 {
+		t.Fatalf("expected no burn data: %+v", b)
 	}
 }

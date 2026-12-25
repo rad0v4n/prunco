@@ -21,6 +21,11 @@ type Base struct {
 	Making     bool               `json:"making"`   // false when FIO shows nothing running
 	Produced   []string           `json:"produced"` // everything this base has made so far
 	Storage    map[string]float64 `json:"storage"`
+
+	Lines          Lines  `json:"lines"`
+	FinishesAt     *int64 `json:"finishesAt,omitempty"`     // epoch ms when the running orders are all done
+	WorkforceBurn  *Burn  `json:"workforceBurn,omitempty"`  // days of workforce supplies left
+	ProductionBurn *Burn  `json:"productionBurn,omitempty"` // days of production inputs left
 }
 
 type Snapshot struct {
@@ -71,8 +76,8 @@ func sortedKeys[V any](m map[string]V) []string {
 	return out
 }
 
-// BuildSnapshot combines FIO data with the user's history, mutating hist with newly seen materials.
-func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.ProductionLine, stor []fio.StorageBlock, hist map[string]*store.BaseHistory) Snapshot {
+// BuildSnapshot combines FIO data with the user's history (wf may be nil when unavailable), mutating hist with newly seen materials.
+func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.ProductionLine, stor []fio.StorageBlock, wf []fio.PlanetWorkforce, hist map[string]*store.BaseHistory) Snapshot {
 	snap := Snapshot{User: user, LastPull: now, Bases: []Base{}}
 	for _, site := range sites {
 		id := site.PlanetIdentifier
@@ -90,10 +95,12 @@ func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.Prod
 
 		active := map[string]bool{}
 		inputs := map[string]bool{}
+		var siteLines []fio.ProductionLine
 		for _, line := range prod {
 			if line.SiteID != site.SiteID && !(line.SiteID == "" && line.PlanetNaturalID == id) {
 				continue
 			}
+			siteLines = append(siteLines, line)
 			for _, o := range line.Orders {
 				for _, in := range o.Inputs {
 					inputs[in.MaterialTicker] = true
@@ -132,6 +139,7 @@ func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.Prod
 			}
 		}
 
+		lines, finish, prodBurn := lineStats(siteLines, storage)
 		snap.Bases = append(snap.Bases, Base{
 			SiteID:     site.SiteID,
 			PlanetID:   id,
@@ -142,6 +150,11 @@ func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.Prod
 			Making:     len(active) > 0,
 			Produced:   sortedKeys(h.Outputs),
 			Storage:    storage,
+
+			Lines:          lines,
+			FinishesAt:     finish,
+			WorkforceBurn:  workforceBurn(wf, site.SiteID, id, storage),
+			ProductionBurn: prodBurn,
 		})
 	}
 	sort.Slice(snap.Bases, func(i, j int) bool { return snap.Bases[i].PlanetName < snap.Bases[j].PlanetName })

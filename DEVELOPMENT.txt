@@ -61,7 +61,15 @@ GET  /api/snapshot    header X-FIO-User; bases, outputs, inputs, storage, lastPu
 
 FRONTEND BEHAVIOUR
 ------------------
-localStorage keys: prun.profile, prun.basesEnabled, prun.contracts, prun.alerts.
+localStorage keys: prun.profile, prun.basesEnabled (map + top bar), prun.basesPanel (left panel),
+prun.basesLease (manual lease flag), prun.view ({left,right} panel visibility), prun.contracts, prun.alerts.
+Defaults: map on, panel on, lease off. Helpers live in web/src/bases.ts.
+
+Left panel (BasesPanel): per base, workforce burn and production burn (days until the limiting material
+runs out, gross consumption), running/total lines, and a countdown to when the RUNNING orders finish
+(queue ignored). Backend: internal/poller/burn.go, data from FIO /workforce/{user} and /production/{user}.
+UNVERIFIED against a real account: workforce field names (UnitsPerInterval assumed per day) and order
+fields CompletionEpochMs/DurationMs/Recurring. Compare burn numbers with the game.
 Profile export/import (JSON, version 1) covers profile, toggled bases, contracts, alerts;
 FIO key only exported if the checkbox is ticked; import keeps the existing key if absent.
 

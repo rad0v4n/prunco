@@ -12,6 +12,8 @@ Dev: `go run .` plus `cd web && npm run dev` (Vite proxies `/api`).
 ## Usage
 Open **Profile**, enter your FIO username and API key (stored in the browser only; the backend keeps it in memory to poll FIO every 10 minutes). Click the "FIO: … ago" indicator to pull immediately.
 
+- **Bases** menu: per base, toggle Map/top bar, Left panel, and Lease (manual); Map and Panel have toggle-all buttons.
+- **View** menu: show/hide the left (bases) and right (contracts) panels. The left panel shows workforce/production burn days, running lines and when running orders finish; leases are listed separately.
 - Browser (localStorage): profile, base toggles, contracts, alert rules.
 - Backend (`data/store.json`): material weights/volumes (fetched once), universe cache, per-base production history (used to show the last-made material for idle bases).
 - Map: top-down X/Z projection. Zoom in fully on a system to get the "Show planets" toggle.

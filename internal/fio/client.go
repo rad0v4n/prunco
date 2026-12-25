@@ -88,3 +88,8 @@ func (c *Client) Liquid(ctx context.Context, user, key string) ([]Liquid, error)
 	var out []Liquid
 	return out, c.get(ctx, "/rain/userliquid/"+url.PathEscape(user), key, &out)
 }
+
+func (c *Client) Workforce(ctx context.Context, user, key string) ([]PlanetWorkforce, error) {
+	var out []PlanetWorkforce
+	return out, c.get(ctx, "/workforce/"+url.PathEscape(user), key, &out)
+}

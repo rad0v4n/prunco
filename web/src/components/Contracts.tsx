@@ -11,11 +11,11 @@ export function fmt(n: number) {
   return n.toLocaleString(undefined, { maximumFractionDigits: 2 })
 }
 
-export function ContractsPanel({ contracts, materials }: { contracts: Contract[]; materials: Materials }) {
+export function ContractsPanel({ contracts, materials, onHide }: { contracts: Contract[]; materials: Materials; onHide: () => void }) {
   const today = toDayNumber(new Date())
   return (
     <aside className="panel">
-      <h2><Icon name="contracts" size={15} /> Contracts</h2>
+      <h2><Icon name="contracts" size={15} /> Contracts<button className="collapse" title="Hide panel" onClick={onHide}>»</button></h2>
       {contracts.length === 0 && <p className="muted">No contracts yet.</p>}
       {sortContracts(contracts, today).map((c) => {
         const m = materials[c.ticker]
@@ -32,7 +32,7 @@ export function ContractsPanel({ contracts, materials }: { contracts: Contract[]
               <span title="Volume"><Icon name="volume" /> {m ? `${fmt(m.volume * c.amount)} m³` : '? m³'}</span>
             </div>
             <div className="row meta">
-              <span title="Schedule"><Icon name="clock" /> every {c.every}d{c.delay ? ` (delay ${c.delay}d)` : ''}</span>
+              <span title="Schedule"><Icon name="clock" /> every {c.every}d</span>
               <span className="due">{formatDue(daysUntilNext(c, today))}</span>
             </div>
             {(c.from || c.to) && <div className="meta"><Icon name="route" /> {c.from || '?'} → {c.to || '?'}</div>}
@@ -97,18 +97,26 @@ export function ContractsMenu(props: {
       ))}
       <h3>{editing ? 'Edit contract' : 'Add contract'}</h3>
       <div className="form">
-        <div className="field">Type
-          <Select value={form.side} onChange={(v) => setForm({ ...form, side: v })} options={[{ value: 'buy', label: 'Buy' }, { value: 'sell', label: 'Sell' }]} />
+        <div className="pair">
+          <div className="field">Type
+            <Select value={form.side} onChange={(v) => setForm({ ...form, side: v })} options={[{ value: 'buy', label: 'Buy' }, { value: 'sell', label: 'Sell' }]} />
+          </div>
+          <div className="field">Material
+            <MaterialPicker value={form.ticker} onChange={set('ticker')} materials={materials} />
+          </div>
         </div>
-        <div className="field">Material
-          <MaterialPicker value={form.ticker} onChange={set('ticker')} materials={materials} />
+        <div className="pair">
+          <div className="field">Amount<NumberInput min={1} value={form.amount} onChange={set('amount')} /></div>
+          <div className="field">Price per unit<NumberInput min={0} step={1} value={form.price} onChange={set('price')} /></div>
         </div>
-        <div className="field">Amount<NumberInput min={1} value={form.amount} onChange={set('amount')} /></div>
-        <div className="field">Price per unit<NumberInput min={0} step={1} value={form.price} onChange={set('price')} /></div>
-        <div className="field">Schedule (days)<NumberInput min={1} value={form.every} onChange={set('every')} /></div>
-        <div className="field">Delay (days, may be negative)<NumberInput value={form.delay} onChange={set('delay')} /></div>
-        <div className="field">Start location (optional)<LocationPicker value={from} onChange={setFrom} locs={locs} /></div>
-        <div className="field">Destination (optional)<LocationPicker value={to} onChange={setTo} locs={locs} /></div>
+        <div className="pair">
+          <div className="field">Schedule (days)<NumberInput min={1} value={form.every} onChange={set('every')} /></div>
+          <div className="field">Delay (days)<NumberInput value={form.delay} onChange={set('delay')} /></div>
+        </div>
+        <div className="pair">
+          <div className="field">Start (optional)<LocationPicker value={from} onChange={setFrom} locs={locs} /></div>
+          <div className="field">Destination (optional)<LocationPicker value={to} onChange={setTo} locs={locs} /></div>
+        </div>
         {error && <div className="error">{error}</div>}
         <div className="actions">
           <button className="primary" onClick={submit}><Icon name={editing ? 'edit' : 'plus'} /> {editing ? 'Save' : 'Add'}</button>

@@ -70,13 +70,19 @@ func (s *Service) pull(ctx context.Context, nu string) (Snapshot, error) {
 		log.Printf("liquid %s: %v", nu, lerr)
 	}
 
+	// Optional as well: without workforce data the burn time is simply not shown.
+	wf, werr := s.FIO.Workforce(ctx, c.user, c.key)
+	if werr != nil {
+		log.Printf("workforce %s: %v", nu, werr)
+	}
+
 	var snap Snapshot
 	now := time.Now().UTC()
 	err = s.Store.Update(func(d *store.Data) {
 		if d.History[nu] == nil {
 			d.History[nu] = map[string]*store.BaseHistory{}
 		}
-		snap = BuildSnapshot(c.user, now, sites, prod, stor, d.History[nu])
+		snap = BuildSnapshot(c.user, now, sites, prod, stor, wf, d.History[nu])
 		snap.ICA = ICABalance(liquid)
 		d.LastPull[nu] = now
 	})

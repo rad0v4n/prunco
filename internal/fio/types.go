@@ -39,16 +39,20 @@ type MaterialAmount struct {
 }
 
 type ProductionOrder struct {
-	Inputs         []MaterialAmount
-	Outputs        []MaterialAmount
-	StartedEpochMs *int64
-	IsHalted       bool
+	Inputs            []MaterialAmount
+	Outputs           []MaterialAmount
+	StartedEpochMs    *int64
+	CompletionEpochMs *int64
+	DurationMs        int64
+	IsHalted          bool
+	Recurring         bool
 }
 
 type ProductionLine struct {
 	SiteID          string `json:"SiteId"`
 	PlanetNaturalID string `json:"PlanetNaturalId"`
 	Type            string
+	Capacity        int
 	Orders          []ProductionOrder
 }
 
@@ -68,4 +72,21 @@ type Liquid struct {
 	Source   string  `json:"Source"`
 	Currency string  `json:"Currency"`
 	Amount   float64 `json:"Amount"`
+}
+
+type WorkforceNeed struct {
+	MaterialTicker   string
+	UnitsPerInterval float64 // consumed per day for the whole population
+}
+
+type WorkforceLevel struct {
+	WorkforceTypeName string
+	WorkforceNeeds    []WorkforceNeed
+}
+
+// PlanetWorkforce is one planet's entry of /workforce/{user}.
+type PlanetWorkforce struct {
+	SiteID          string `json:"SiteId"`
+	PlanetNaturalID string `json:"PlanetNaturalId"`
+	Workforces      []WorkforceLevel
 }

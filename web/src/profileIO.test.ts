@@ -11,6 +11,14 @@ describe('profile import/export', () => {
     expect(parseBundle(JSON.stringify(b))).toEqual(b)
     expect(buildBundle({ user: 'u', key: 'secret' }, {}, [], [], true).profile.key).toBe('secret')
   })
+  it('round-trips panel, lease and view settings and accepts older files without them', () => {
+    const extras = { basesPanel: { a: false }, basesLease: { b: true }, view: { left: false, right: true } }
+    const b = buildBundle({ user: 'u', key: '' }, {}, [], [], false, extras)
+    expect(parseBundle(JSON.stringify(b))).toMatchObject(extras)
+    const old = { version: 1, profile: { user: 'u' }, basesEnabled: {}, contracts: [], alerts: [] }
+    expect(parseBundle(JSON.stringify(old)).view).toBeUndefined()
+    expect(() => parseBundle(JSON.stringify({ ...old, view: { left: 1 } }))).toThrow('view')
+  })
   it('rejects malformed files', () => {
     expect(() => parseBundle('nope')).toThrow()
     expect(() => parseBundle(JSON.stringify({ version: 1, profile: { user: 'u' }, basesEnabled: {}, contracts: [{ id: 1 }], alerts: [] }))).toThrow('contracts')

@@ -101,10 +101,10 @@ export function UniverseMap({ universe, bases, contracts, materials }: Props) {
     }
   }
 
-  // Initial view: whole universe, then zoom onto the owned systems once bases are known.
+  // Initial view: whole universe, then zoom onto the visible (owned or contract destination) systems once bases are known.
   useEffect(() => {
     if (!size.w || interacted.current) return
-    const owned = [...basesBySystem.keys()].map((id) => sysById.get(id)).filter((s): s is System => !!s)
+    const owned = [...new Set([...basesBySystem.keys(), ...destSystems])].map((id) => sysById.get(id)).filter((s): s is System => !!s)
     if (owned.length) {
       fittedOwned.current = true
       setView(clamp(fitView(owned.map((s) => [s.x, -s.y]), size.w, size.h, 120, MAX_SCALE * 0.4)))
@@ -112,7 +112,7 @@ export function UniverseMap({ universe, bases, contracts, materials }: Props) {
       setView(clamp(fitView(allPts, size.w, size.h, 30, Infinity)))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size.w, size.h, basesBySystem, sysById, allPts])
+  }, [size.w, size.h, basesBySystem, destSystems, sysById, allPts])
 
   const viewRef = useRef(view)
   viewRef.current = view
