@@ -64,6 +64,12 @@ func (s *Service) pull(ctx context.Context, nu string) (Snapshot, error) {
 		return Snapshot{}, err
 	}
 
+	// The balance is optional: a failure here must not break the rest of the sync.
+	liquid, lerr := s.FIO.Liquid(ctx, c.user, c.key)
+	if lerr != nil {
+		log.Printf("liquid %s: %v", nu, lerr)
+	}
+
 	var snap Snapshot
 	now := time.Now().UTC()
 	err = s.Store.Update(func(d *store.Data) {
@@ -71,6 +77,7 @@ func (s *Service) pull(ctx context.Context, nu string) (Snapshot, error) {
 			d.History[nu] = map[string]*store.BaseHistory{}
 		}
 		snap = BuildSnapshot(c.user, now, sites, prod, stor, d.History[nu])
+		snap.ICA = ICABalance(liquid)
 		d.LastPull[nu] = now
 	})
 	if err != nil {

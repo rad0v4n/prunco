@@ -62,3 +62,10 @@ type StorageBlock struct {
 	Type          string
 	StorageItems  []StorageItem
 }
+
+// Liquid is one liquid asset entry, e.g. Source "WALLET.IC1" holding Currency "ICA".
+type Liquid struct {
+	Source   string  `json:"Source"`
+	Currency string  `json:"Currency"`
+	Amount   float64 `json:"Amount"`
+}

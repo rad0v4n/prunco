@@ -4,6 +4,7 @@ package poller
 import (
 	"regexp"
 	"sort"
+	"strings"
 	"time"
 
 	"prunapp/internal/fio"
@@ -26,6 +27,32 @@ type Snapshot struct {
 	User     string    `json:"user"`
 	LastPull time.Time `json:"lastPull"`
 	Bases    []Base    `json:"bases"`
+	// ICA is the wallet balance; nil when FIO did not provide it.
+	ICA *float64 `json:"ica,omitempty"`
+}
+
+// ICABalance sums the ICA wallet entries, falling back to every ICA entry when none is a wallet.
+func ICABalance(liquid []fio.Liquid) *float64 {
+	var wallet, all float64
+	var haveWallet, haveAny bool
+	for _, l := range liquid {
+		if l.Currency != "ICA" {
+			continue
+		}
+		haveAny = true
+		all += l.Amount
+		if strings.HasPrefix(strings.ToUpper(l.Source), "WALLET") {
+			haveWallet = true
+			wallet += l.Amount
+		}
+	}
+	switch {
+	case haveWallet:
+		return &wallet
+	case haveAny:
+		return &all
+	}
+	return nil
 }
 
 var planetSuffix = regexp.MustCompile(`[a-z]+$`)

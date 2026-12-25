@@ -116,6 +116,11 @@ export default function App() {
           {btn('alerts', `Alerts (${triggered})`, triggered > 0 ? 'alert-on' : '')}
         </div>
         <div className="totals">
+          {snapshot?.ica !== undefined && (
+            <span className="total-item ica" title="ICA balance">
+              <Icon name="coin" size={16} /> {snapshot.ica.toLocaleString(undefined, { maximumFractionDigits: 0 })} ICA
+            </span>
+          )}
           {totals.map((t) => (
             <span key={t.ticker} className="total-item">
               <MaterialTag ticker={t.ticker} materials={materials} /> {t.amount.toLocaleString()}

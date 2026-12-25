@@ -25,7 +25,7 @@ export interface Base {
   produced: string[]
   storage: Record<string, number>
 }
-export interface Snapshot { user: string; lastPull: string; bases: Base[] }
+export interface Snapshot { user: string; lastPull: string; bases: Base[]; ica?: number }
 
 export interface Profile { user: string; key: string }
 

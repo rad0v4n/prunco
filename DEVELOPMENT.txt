@@ -2,7 +2,7 @@ PRUN COMPANION - DEVELOPMENT NOTES
 ==================================
 
 Local web app for Prosperous Universe, built on FIO (https://rest.fnar.net).
-Go backend + React/Vite/TypeScript frontend, served at http://127.0.0.1:8080.
+Go backend + React/Vite/TypeScript frontend, served at http://localhost:8080 and reachable from other devices on the network (the startup log prints the LAN URL; use `-addr 127.0.0.1:8080` to restrict it to this machine). The connection is plain HTTP and browser storage is per device, so use profile export/import to copy settings to another device.
 
 RUN / BUILD
 -----------
@@ -65,7 +65,9 @@ localStorage keys: prun.profile, prun.basesEnabled, prun.contracts, prun.alerts.
 Profile export/import (JSON, version 1) covers profile, toggled bases, contracts, alerts;
 FIO key only exported if the checkbox is ticked; import keeps the existing key if absent.
 
-Header: left Contracts / Bases / Alerts (x); centre = summed stock of currently-output
+Header: left Contracts / Bases / Alerts (x); centre = ICA balance (snapshot.ica, from FIO
+/rain/userliquid, WALLET sources with Currency ICA; optional, hidden if unavailable) followed by
+summed stock of currently-output
 materials of enabled bases; right = FIO last-pull indicator (click to resync) + Profile
 (icon only, plus username). Menus close on outside mousedown (capture phase, so picker
 items that re-render don't count as outside) or Esc.

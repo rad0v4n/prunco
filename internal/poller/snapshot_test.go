@@ -39,3 +39,17 @@ func TestBuildSnapshotFallsBackToLastMade(t *testing.T) {
 		t.Fatalf("idle fallback: %+v", b)
 	}
 }
+
+func TestICABalance(t *testing.T) {
+	if ICABalance([]fio.Liquid{{Source: "WALLET.IC1", Currency: "AIC", Amount: 5}}) != nil {
+		t.Fatal("expected nil without ICA entries")
+	}
+	got := ICABalance([]fio.Liquid{
+		{Source: "WALLET.IC1", Currency: "ICA", Amount: 100},
+		{Source: "WALLET.NC1", Currency: "NCC", Amount: 7},
+		{Source: "OTHER", Currency: "ICA", Amount: 50},
+	})
+	if got == nil || *got != 100 {
+		t.Fatalf("got %v, want 100", got)
+	}
+}

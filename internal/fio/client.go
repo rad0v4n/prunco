@@ -83,3 +83,8 @@ func (c *Client) Storage(ctx context.Context, user, key string) ([]StorageBlock,
 	var out []StorageBlock
 	return out, c.get(ctx, "/storage/"+url.PathEscape(user), key, &out)
 }
+
+func (c *Client) Liquid(ctx context.Context, user, key string) ([]Liquid, error) {
+	var out []Liquid
+	return out, c.get(ctx, "/rain/userliquid/"+url.PathEscape(user), key, &out)
+}
