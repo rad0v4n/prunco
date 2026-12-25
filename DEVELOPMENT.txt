@@ -36,6 +36,8 @@ web/src/
   profileIO.ts              export/import bundle build + validation + test
   colors.ts                 material category -> {bg, fg}
   styles.css                all styling
+web/public/                 prunco.png logo plus favicon-32.png and apple-touch-icon.png derived from it
+                            (Vite copies them into dist, which is embedded in the Go binary)
   components/
     UniverseMap.tsx         SVG map: pan/zoom, labels, arrows, planet view
     Contracts.tsx           right panel (ContractsPanel) + ContractsMenu form (fields paired in rows)

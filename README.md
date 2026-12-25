@@ -1,3 +1,5 @@
+<p align="center"><img src="web/public/prunco.png" alt="Prunco logo" width="96" /></p>
+
 # Prunco
 
 > [!WARNING]
