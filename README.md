@@ -9,6 +9,12 @@ Prunco is a local companion app for the game [Prosperous Universe](https://prosp
 
 It runs on your own computer. A small Go server fetches and caches the FIO data, and you use the app in a web browser.
 
+## Screenshot
+
+![Prunco showing the universe map, bases panel, contracts panel and top bar](docs/screenshot.png)
+
+The map in the centre, the bases panel on the left (burn times, finish times and incoming materials), the contracts panel on the right and the ICA balance and material stock in the top bar.
+
 ## What it does
 
 - **Universe map** in the centre, based on the [Taiyi universe map](https://universemap.taiyibureau.de/). It starts zoomed in on the systems that matter to you and can be zoomed out to show the whole universe.
