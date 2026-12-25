@@ -63,13 +63,17 @@ GET  /api/snapshot    header X-FIO-User; bases, outputs, inputs, storage, lastPu
 
 FRONTEND BEHAVIOUR
 ------------------
-localStorage keys: prun.profile, prun.basesEnabled (map + top bar), prun.basesPanel (left panel),
-prun.basesLease (manual lease flag), prun.view ({left,right} panel visibility), prun.contracts, prun.alerts.
+Profiles (web/src/profiles.ts): prun.profiles = [{id,user,key}], prun.activeProfile = id. Each profile's
+settings live under prun.p.<id>.<name>, name = basesEnabled (map + top bar), basesPanel (left panel),
+basesLease (manual lease flag), view ({left,right} panel visibility), contracts, alerts. App renders
+<Workspace key={activeId}> so switching remounts and reloads that profile's data. ensureProfiles()
+migrates the old unscoped keys (prun.profile, prun.contracts, ...) into the first profile at startup.
+The backend is already per FIO user, so switching only changes the headers sent.
 Defaults: map on, panel on, lease off. Helpers live in web/src/bases.ts.
 
 Left panel (BasesPanel): titled "Bases"; two tables, "Own bases" and "Leases" (manual flag), sorted by
 lowest burn first. Columns (icon-only headers): base name, workforce burn (days), production burn (days),
-finish time. Burn colours: <=3 days red, <=7 days yellow (burnLevel in bases.ts). A red "!" after the
+incoming materials (+N TICKER, outputs of the RUNNING orders, Base.incoming), finish time. Burn colours: <=3 days red, <=7 days yellow (burnLevel in bases.ts). A red "!" after the
 name means running orders < production slots (sum of line Capacity). Finish = latest completion of the
 RUNNING orders (queue ignored), red when before the next local midnight. Burn is days until the
 limiting material runs out (gross consumption; tooltip shows the material).
@@ -83,7 +87,7 @@ Panels: both side panels float over the map (absolute, 10px from top and sides, 
 top corner restores it. State is prun.view, also toggled from the View menu.
 Initial map zoom fits all visible systems (owned/enabled bases + contract destinations).
 
-Profile export/import (JSON, version 1) covers profile, toggled bases, panel/lease flags, view, contracts, alerts
+Profile export/import (JSON, version 1, current profile only) covers profile, toggled bases, panel/lease flags, view, contracts, alerts
 (panel/lease/view are optional so older files import);
 FIO key only exported if the checkbox is ticked; import keeps the existing key if absent.
 

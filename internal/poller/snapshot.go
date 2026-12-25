@@ -22,10 +22,11 @@ type Base struct {
 	Produced   []string           `json:"produced"` // everything this base has made so far
 	Storage    map[string]float64 `json:"storage"`
 
-	Lines          Lines  `json:"lines"`
-	FinishesAt     *int64 `json:"finishesAt,omitempty"`     // epoch ms when the running orders are all done
-	WorkforceBurn  *Burn  `json:"workforceBurn,omitempty"`  // days of workforce supplies left
-	ProductionBurn *Burn  `json:"productionBurn,omitempty"` // days of production inputs left
+	Lines          Lines                `json:"lines"`
+	Incoming       map[string]*Incoming `json:"incoming"`                 // materials the running orders will produce
+	FinishesAt     *int64               `json:"finishesAt,omitempty"`     // epoch ms when the running orders are all done
+	WorkforceBurn  *Burn                `json:"workforceBurn,omitempty"`  // days of workforce supplies left
+	ProductionBurn *Burn                `json:"productionBurn,omitempty"` // days of production inputs left
 }
 
 type Snapshot struct {
@@ -34,6 +35,26 @@ type Snapshot struct {
 	Bases    []Base    `json:"bases"`
 	// ICA is the wallet balance; nil when FIO did not provide it.
 	ICA *float64 `json:"ica,omitempty"`
+	// Currencies holds the balance of every currency, with the same wallet-first rule as ICA.
+	Currencies map[string]float64 `json:"currencies,omitempty"`
+}
+
+// CurrencyBalances sums the wallet entries per currency, using every entry when none is a wallet.
+func CurrencyBalances(liquid []fio.Liquid) map[string]float64 {
+	wallet, all := map[string]float64{}, map[string]float64{}
+	for _, l := range liquid {
+		all[l.Currency] += l.Amount
+		if strings.HasPrefix(strings.ToUpper(l.Source), "WALLET") {
+			wallet[l.Currency] += l.Amount
+		}
+	}
+	if len(wallet) > 0 {
+		return wallet
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	return all
 }
 
 // ICABalance sums the ICA wallet entries, falling back to every ICA entry when none is a wallet.
@@ -139,7 +160,7 @@ func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.Prod
 			}
 		}
 
-		lines, finish, prodBurn := lineStats(siteLines, storage)
+		lines, finish, prodBurn, incoming := lineStats(siteLines, storage)
 		snap.Bases = append(snap.Bases, Base{
 			SiteID:     site.SiteID,
 			PlanetID:   id,
@@ -153,6 +174,7 @@ func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.Prod
 
 			Lines:          lines,
 			FinishesAt:     finish,
+			Incoming:       incoming,
 			WorkforceBurn:  workforceBurn(wf, site.SiteID, id, storage),
 			ProductionBurn: prodBurn,
 		})

@@ -11,10 +11,14 @@ export function isTriggered(a: Alert, bases: Base[]): boolean {
 }
 
 // Stock of every material the given bases currently output, summed across those bases.
-export function outputTotals(bases: Base[]): { ticker: string; amount: number }[] {
-  const totals = new Map<string, number>()
+// incoming is what the running orders will add once they finish.
+export function outputTotals(bases: Base[]): { ticker: string; amount: number; incoming: number }[] {
+  const totals = new Map<string, { amount: number; incoming: number }>()
   for (const b of bases) {
-    for (const t of b.outputs) totals.set(t, (totals.get(t) ?? 0) + (b.storage[t] ?? 0))
+    for (const t of b.outputs) {
+      const cur = totals.get(t) ?? { amount: 0, incoming: 0 }
+      totals.set(t, { amount: cur.amount + (b.storage[t] ?? 0), incoming: cur.incoming + (b.incoming?.[t]?.amount ?? 0) })
+    }
   }
-  return [...totals].map(([ticker, amount]) => ({ ticker, amount })).sort((a, b) => a.ticker.localeCompare(b.ticker))
+  return [...totals].map(([ticker, v]) => ({ ticker, ...v })).sort((a, b) => a.ticker.localeCompare(b.ticker))
 }

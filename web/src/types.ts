@@ -26,11 +26,12 @@ export interface Base {
   produced: string[]
   storage: Record<string, number>
   lines: { total: number; running: number }
+  incoming?: Record<string, { amount: number; finishesAt?: number }>
   finishesAt?: number
   workforceBurn?: Burn
   productionBurn?: Burn
 }
-export interface Snapshot { user: string; lastPull: string; bases: Base[]; ica?: number }
+export interface Snapshot { user: string; lastPull: string; bases: Base[]; ica?: number; currencies?: Record<string, number> }
 
 export interface Profile { user: string; key: string }
 

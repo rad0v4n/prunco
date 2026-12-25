@@ -67,7 +67,7 @@ func TestBurnAndLines(t *testing.T) {
 	started, c1, c2 := int64(1), int64(5*day), int64(9*day)
 	prod := []fio.ProductionLine{
 		{SiteID: "s1", Capacity: 3, Orders: []fio.ProductionOrder{
-			{Inputs: []fio.MaterialAmount{{MaterialTicker: "H2O", MaterialAmount: 20}}, StartedEpochMs: &started, CompletionEpochMs: &c1, DurationMs: day},
+			{Inputs: []fio.MaterialAmount{{MaterialTicker: "H2O", MaterialAmount: 20}}, Outputs: []fio.MaterialAmount{{MaterialTicker: "GRN", MaterialAmount: 452}}, StartedEpochMs: &started, CompletionEpochMs: &c1, DurationMs: day},
 			// queued: counts for consumption but must not move finishesAt
 			{Inputs: []fio.MaterialAmount{{MaterialTicker: "H2O", MaterialAmount: 20}}, CompletionEpochMs: &c2, DurationMs: day},
 		}},
@@ -76,6 +76,9 @@ func TestBurnAndLines(t *testing.T) {
 	b := BuildSnapshot("u", time.Now(), sites, prod, stor, wf, map[string]*store.BaseHistory{}).Bases[0]
 	if b.Lines.Total != 3 || b.Lines.Running != 1 {
 		t.Fatalf("lines: %+v", b.Lines)
+	}
+	if b.Incoming["GRN"] == nil || b.Incoming["GRN"].Amount != 452 || b.Incoming["GRN"].FinishesAt == nil || *b.Incoming["GRN"].FinishesAt != c1 {
+		t.Fatalf("incoming: %+v", b.Incoming)
 	}
 	if b.FinishesAt == nil || *b.FinishesAt != c1 {
 		t.Fatalf("finish: %v", b.FinishesAt)
@@ -91,5 +94,19 @@ func TestBurnAndLines(t *testing.T) {
 	b = BuildSnapshot("u", time.Now(), sites, nil, stor, nil, map[string]*store.BaseHistory{}).Bases[0]
 	if b.WorkforceBurn != nil || b.ProductionBurn != nil || b.FinishesAt != nil || b.Lines.Total != 0 {
 		t.Fatalf("expected no burn data: %+v", b)
+	}
+}
+
+func TestCurrencyBalances(t *testing.T) {
+	got := CurrencyBalances([]fio.Liquid{
+		{Source: "WALLET.IC1", Currency: "ICA", Amount: 100},
+		{Source: "WALLET.AI1", Currency: "AIC", Amount: 7},
+		{Source: "OTHER", Currency: "NCC", Amount: 50},
+	})
+	if len(got) != 2 || got["ICA"] != 100 || got["AIC"] != 7 {
+		t.Fatalf("got %v", got)
+	}
+	if CurrencyBalances(nil) != nil {
+		t.Fatal("expected nil")
 	}
 }

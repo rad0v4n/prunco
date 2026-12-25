@@ -13,8 +13,9 @@ Dev: `go run .` plus `cd web && npm run dev` (Vite proxies `/api`).
 Open **Profile**, enter your FIO username and API key (stored in the browser only; the backend keeps it in memory to poll FIO every 10 minutes). Click the "FIO: … ago" indicator to pull immediately.
 
 - **Bases** menu: per base, toggle Map/top bar, Left panel, and Lease (manual); Map and Panel have toggle-all buttons.
-- **View** menu: show/hide the left (bases) and right (contracts) panels. The left panel lists own bases and leases with workforce and production burn days (red <=3, yellow <=7), a `!` when production slots are not all active, and when the running orders finish (red if before midnight). Both panels float over the map and can be hidden with their own button.
-- Browser (localStorage): profile, base toggles, contracts, alert rules.
+- **View** menu: show/hide the left (bases) and right (contracts) panels. The left panel lists own bases and leases with workforce and production burn days (red <=3, yellow <=7), a `!` when production slots are not all active, the materials the running orders will yield (e.g. `+452 GRN`), and when the running orders finish (red if before midnight). Both panels float over the map and can be hidden with their own button.
+- **Profile** menu: switch between, add and delete profiles. A profile is a username, FIO key and all its settings (base toggles, view, contracts, alerts); existing data becomes the first profile.
+- Browser (localStorage): profiles, base toggles, contracts, alert rules.
 - Backend (`data/store.json`): material weights/volumes (fetched once), universe cache, per-base production history (used to show the last-made material for idle bases).
 - Map: initial zoom fits all visible systems (bases and contract destinations). Top-down X/Z projection. Zoom in fully on a system to get the "Show planets" toggle.
 - Alerts count in `Alerts (x)` is the number of rules currently true; Reset re-pulls FIO and re-evaluates.

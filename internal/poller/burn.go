@@ -14,6 +14,12 @@ type Burn struct {
 	Ticker string  `json:"ticker"`
 }
 
+// Incoming is what the running orders will add of one material and when the last of them completes.
+type Incoming struct {
+	Amount     float64 `json:"amount"`
+	FinishesAt *int64  `json:"finishesAt,omitempty"`
+}
+
 // Lines summarises the order slots of one base: Running orders out of Total slots.
 type Lines struct {
 	Total   int `json:"total"`
@@ -53,10 +59,11 @@ func workforceBurn(wf []fio.PlanetWorkforce, siteID, planetID string, storage ma
 	return burnDays(perDay, storage)
 }
 
-// lineStats looks only at orders that are running now; queued orders do not extend finishesAt.
+// lineStats looks only at orders that are running now (incoming is what they will produce); queued orders do not extend finishesAt.
 // Production consumption treats each line's orders as one repeating cycle.
-func lineStats(lines []fio.ProductionLine, storage map[string]float64) (Lines, *int64, *Burn) {
+func lineStats(lines []fio.ProductionLine, storage map[string]float64) (Lines, *int64, *Burn, map[string]*Incoming) {
 	var stats Lines
+	incoming := map[string]*Incoming{}
 	var finish *int64
 	perDay := map[string]float64{}
 	for _, line := range lines {
@@ -68,6 +75,18 @@ func lineStats(lines []fio.ProductionLine, storage map[string]float64) (Lines, *
 			if running(o) {
 				isRunning = true
 				runningHere++
+				for _, out := range o.Outputs {
+					in := incoming[out.MaterialTicker]
+					if in == nil {
+						in = &Incoming{}
+						incoming[out.MaterialTicker] = in
+					}
+					in.Amount += out.MaterialAmount
+					if o.CompletionEpochMs != nil && (in.FinishesAt == nil || *o.CompletionEpochMs > *in.FinishesAt) {
+						v := *o.CompletionEpochMs
+						in.FinishesAt = &v
+					}
+				}
 				if o.CompletionEpochMs != nil && (finish == nil || *o.CompletionEpochMs > *finish) {
 					v := *o.CompletionEpochMs
 					finish = &v
@@ -94,5 +113,5 @@ func lineStats(lines []fio.ProductionLine, storage map[string]float64) (Lines, *
 	for t, r := range perDay {
 		perDay[t] = math.Round(r*1e6) / 1e6
 	}
-	return stats, finish, burnDays(perDay, storage)
+	return stats, finish, burnDays(perDay, storage), incoming
 }

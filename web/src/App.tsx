@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getMaterials, getSnapshot, getUniverse, syncNow } from './api'
 import { isTriggered, outputTotals } from './alerts'
 import { AlertsMenu } from './components/AlertsMenu'
@@ -9,6 +9,7 @@ import { Icon } from './components/Icon'
 import { MaterialTag } from './components/MaterialTag'
 import { UniverseMap } from './components/UniverseMap'
 import { buildBundle, parseBundle } from './profileIO'
+import { ACTIVE_KEY, ensureProfiles, newProfile, PROFILES_KEY, removeProfileData, scopedKey, type ProfileEntry } from './profiles'
 import { DEFAULT_VIEW, flagOn, isLease, type Flags, type ViewState } from './bases'
 import { buildLocations } from './locations'
 import type { Alert, Contract, Materials, Profile, Snapshot, Universe } from './types'
@@ -22,14 +23,49 @@ function ago(iso?: string, now = Date.now()) {
   return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`
 }
 
+ensureProfiles(localStorage)
+
 export default function App() {
-  const [profile, setProfile] = useLocalStorage<Profile>('prun.profile', { user: '', key: '' })
-  const [enabled, setEnabled] = useLocalStorage<Record<string, boolean>>('prun.basesEnabled', {})
-  const [panelFlags, setPanelFlags] = useLocalStorage<Flags>('prun.basesPanel', {})
-  const [leaseFlags, setLeaseFlags] = useLocalStorage<Flags>('prun.basesLease', {})
-  const [view, setView] = useLocalStorage<ViewState>('prun.view', DEFAULT_VIEW)
-  const [contracts, setContracts] = useLocalStorage<Contract[]>('prun.contracts', [])
-  const [alerts, setAlerts] = useLocalStorage<Alert[]>('prun.alerts', [])
+  const [profiles, setProfiles] = useLocalStorage<ProfileEntry[]>(PROFILES_KEY, [])
+  const [activeId, setActiveId] = useLocalStorage<string>(ACTIVE_KEY, '')
+  const active = profiles.find((p) => p.id === activeId) ?? profiles[0]
+
+  const add = () => {
+    const p = newProfile()
+    setProfiles([...profiles, p])
+    setActiveId(p.id)
+  }
+  const remove = (id: string) => {
+    if (profiles.length < 2) return
+    const rest = profiles.filter((p) => p.id !== id)
+    removeProfileData(localStorage, id)
+    setProfiles(rest)
+    if (id === active.id) setActiveId(rest[0].id)
+  }
+  const update = (p: ProfileEntry) => setProfiles(profiles.map((x) => (x.id === p.id ? p : x)))
+
+  // Remounting per profile reloads every per-profile setting from its own storage keys.
+  return <Workspace key={active.id} profile={active} profiles={profiles} onSwitch={setActiveId} onAdd={add} onRemove={remove} onUpdate={update} />
+}
+
+interface WorkspaceProps {
+  profile: ProfileEntry
+  profiles: ProfileEntry[]
+  onSwitch: (id: string) => void
+  onAdd: () => void
+  onRemove: (id: string) => void
+  onUpdate: (p: ProfileEntry) => void
+}
+
+function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: WorkspaceProps) {
+  const id = profile.id
+  const setProfile = (p: Profile) => onUpdate({ ...profile, ...p })
+  const [enabled, setEnabled] = useLocalStorage<Record<string, boolean>>(scopedKey(id, 'basesEnabled'), {})
+  const [panelFlags, setPanelFlags] = useLocalStorage<Flags>(scopedKey(id, 'basesPanel'), {})
+  const [leaseFlags, setLeaseFlags] = useLocalStorage<Flags>(scopedKey(id, 'basesLease'), {})
+  const [view, setView] = useLocalStorage<ViewState>(scopedKey(id, 'view'), DEFAULT_VIEW)
+  const [contracts, setContracts] = useLocalStorage<Contract[]>(scopedKey(id, 'contracts'), [])
+  const [alerts, setAlerts] = useLocalStorage<Alert[]>(scopedKey(id, 'alerts'), [])
 
   const [universe, setUniverse] = useState<Universe | null>(null)
   const [materials, setMaterials] = useState<Materials>({})
@@ -129,13 +165,23 @@ export default function App() {
         </div>
         <div className="totals">
           {snapshot?.ica !== undefined && (
-            <span className="total-item ica" title="ICA balance">
+            <span className="total-item ica has-tip">
               <Icon name="coin" size={16} /> {snapshot.ica.toLocaleString(undefined, { maximumFractionDigits: 0 })} ICA
+              <span className="tip">
+                {Object.entries(snapshot.currencies ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([c, v]) => (
+                  <Fragment key={c}><span>{c}</span><b>{Math.round(v).toLocaleString()}</b></Fragment>
+                ))}
+              </span>
             </span>
           )}
           {totals.map((t) => (
-            <span key={t.ticker} className="total-item">
+            <span key={t.ticker} className="total-item has-tip">
               <MaterialTag ticker={t.ticker} materials={materials} /> {t.amount.toLocaleString()}
+              <span className="tip">
+                <span>Now</span><b>{t.amount.toLocaleString()}</b>
+                <span>Incoming</span><b className="plus">+{Math.round(t.incoming).toLocaleString()}</b>
+                <span>After orders</span><b>{Math.round(t.amount + t.incoming).toLocaleString()}</b>
+              </span>
             </span>
           ))}
         </div>
@@ -143,7 +189,7 @@ export default function App() {
           <button className="btn-pulse" title="Pull from FIO now" onClick={() => void sync()} disabled={!hasProfile}>
             <Icon name="refresh" /> FIO: {ago(snapshot?.lastPull, tick)}
           </button>
-          {btn('profile', profile.user)}
+          {btn('profile', profile.user || 'Profile')}
         </div>
         {open && (
           <div className={`menu menu-${open}`}>
@@ -160,6 +206,10 @@ export default function App() {
               <ProfileMenu
                 key={profile.user + profile.key}
                 profile={profile}
+                profiles={profiles}
+                onSwitch={(pid) => { onSwitch(pid); setOpen(null) }}
+                onAdd={() => { onAdd(); setOpen(null) }}
+                onRemove={onRemove}
                 onSave={(p) => { setProfile(p); setOpen(null) }}
                 onExport={exportProfile}
                 onImport={importProfile}
@@ -171,7 +221,7 @@ export default function App() {
       {error && <div className="banner">{error}</div>}
       <main>
         {view.left ? (
-          <BasesPanel bases={ownedPanel} leases={leasedPanel} now={tick} onHide={() => setView({ ...view, left: false })} />
+          <BasesPanel bases={ownedPanel} leases={leasedPanel} materials={materials} now={tick} onHide={() => setView({ ...view, left: false })} />
         ) : (
           <button className="rail rail-left" title="Show bases panel" onClick={() => setView({ ...view, left: true })}>»</button>
         )}

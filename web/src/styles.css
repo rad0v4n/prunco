@@ -154,7 +154,7 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 .base-tags { display: flex; flex-wrap: wrap; align-items: center; }
 
 /* left bases panel */
-.panel-left { right: auto; left: 10px; width: 340px; padding: 10px; gap: 6px; }
+.panel-left { right: auto; left: 10px; width: 420px; padding: 10px; gap: 6px; }
 .panel h2.section { margin: 4px 0 0; font-size: 11px; color: var(--text); }
 .bases-table { width: 100%; border-collapse: collapse; font-size: 16px; }
 .bases-table .bname { overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
@@ -179,3 +179,27 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 .rail-left { left: 10px; }
 .rail-right { right: 10px; }
 .rail:hover { background: var(--raised); color: var(--text); }
+.bases-table .incoming { font-size: 13px; }
+.bases-table .inc { height: 24px; display: flex; justify-content: flex-end; align-items: center; gap: 3px; margin-left: 6px; }
+.bases-table .inc .tag { margin: 0; }
+
+/* hover menu under the top bar amounts */
+.has-tip { position: relative; cursor: default; }
+.has-tip .tip {
+  display: none; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 6px; z-index: 20;
+  grid-template-columns: auto auto; gap: 4px 16px; padding: 8px 12px; background: var(--panel);
+  border: 1px solid var(--line-strong); font-weight: 400; font-size: 13px; color: var(--muted);
+}
+.has-tip .tip::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.has-tip:hover .tip { display: grid; }
+.tip b { color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.tip b.plus { color: var(--green); }
+.has-tip { height: 46px; }
+.has-tip .tip { margin-top: 0; border-top-color: var(--accent); }
+.has-tip .tip::before { display: none; }
+
+/* profile list */
+.profile-item { gap: 4px; }
+.profile-item .profile-pick { flex: 1; text-align: left; text-transform: none; letter-spacing: normal; font-size: 13px; }
+.profile-item.current .profile-pick { border-left: 3px solid var(--accent); color: #fff; background: var(--raised); }
+.bases-table tr.unused td { background: rgba(239, 83, 80, 0.16); }

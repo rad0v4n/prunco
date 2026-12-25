@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { flagOn, isLease, toggleAll, type Flags, type ViewState } from '../bases'
+import { profileLabel, type ProfileEntry } from '../profiles'
 import type { Base, Materials, Profile } from '../types'
 import { Icon } from './Icon'
 import { MaterialTag } from './MaterialTag'
@@ -60,14 +61,19 @@ export function ViewMenu({ view, setView }: { view: ViewState; setView: (v: View
   )
 }
 
-export function ProfileMenu({ profile, onSave, onExport, onImport }: {
-  profile: Profile
+export function ProfileMenu({ profile, profiles, onSwitch, onAdd, onRemove, onSave, onExport, onImport }: {
+  profile: ProfileEntry
+  profiles: ProfileEntry[]
+  onSwitch: (id: string) => void
+  onAdd: () => void
+  onRemove: (id: string) => void
   onSave: (p: Profile) => void
   onExport: (includeKey: boolean) => void
   onImport: (text: string) => void
 }) {
   const [p, setP] = useState(profile)
   const [includeKey, setIncludeKey] = useState(false)
+  const active = profile.id
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const pick = async (f?: File) => {
@@ -82,6 +88,19 @@ export function ProfileMenu({ profile, onSave, onExport, onImport }: {
   }
   return (
     <div className="menu-body form">
+      <h3>Profiles</h3>
+      {profiles.map((x) => (
+        <div key={x.id} className={`row profile-item ${x.id === active ? 'current' : ''}`}>
+          <button className="profile-pick" onClick={() => x.id !== active && onSwitch(x.id)}>{profileLabel(x)}</button>
+          {profiles.length > 1 && (
+            <button className="danger" title="Delete profile" onClick={() => window.confirm(`Delete profile "${profileLabel(x)}" and all its contracts, alerts and settings?`) && onRemove(x.id)}>
+              <Icon name="trash" />
+            </button>
+          )}
+        </div>
+      ))}
+      <button onClick={onAdd}><Icon name="plus" /> New profile</button>
+      <h3>Current profile</h3>
       <label>Username<input value={p.user} onChange={(e) => setP({ ...p, user: e.target.value })} /></label>
       <label>FIO API key<input type="password" value={p.key} onChange={(e) => setP({ ...p, key: e.target.value })} /></label>
       <p className="muted">Stored only in this browser.</p>

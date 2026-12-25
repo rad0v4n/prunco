@@ -84,6 +84,7 @@ func (s *Service) pull(ctx context.Context, nu string) (Snapshot, error) {
 		}
 		snap = BuildSnapshot(c.user, now, sites, prod, stor, wf, d.History[nu])
 		snap.ICA = ICABalance(liquid)
+		snap.Currencies = CurrencyBalances(liquid)
 		d.LastPull[nu] = now
 	})
 	if err != nil {

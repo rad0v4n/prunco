@@ -20,7 +20,7 @@ describe('isTriggered', () => {
 describe('outputTotals', () => {
   it('sums stock of output materials across bases', () => {
     const a = { outputs: ['GRN'], storage: { GRN: 10, BTS: 5 } } as unknown as Base
-    const b = { outputs: ['GRN', 'BTS'], storage: { GRN: 5 } } as unknown as Base
-    expect(outputTotals([a, b])).toEqual([{ ticker: 'BTS', amount: 0 }, { ticker: 'GRN', amount: 15 }])
+    const b = { outputs: ['GRN', 'BTS'], storage: { GRN: 5 }, incoming: { GRN: { amount: 452 } } } as unknown as Base
+    expect(outputTotals([a, b])).toEqual([{ ticker: 'BTS', amount: 0, incoming: 0 }, { ticker: 'GRN', amount: 15, incoming: 452 }])
   })
 })
