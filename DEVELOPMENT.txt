@@ -32,13 +32,15 @@ web/src/
   alerts.ts                 alert evaluation + outputTotals (header amounts) + test
   materials.ts              material search/displayName + test
   locations.ts              system/planet location list, resolveLoc
+  bases.ts                  per-base flags (map/panel/lease), toggle-all, burn/finish formatting, sort + test
   profileIO.ts              export/import bundle build + validation + test
   colors.ts                 material category -> {bg, fg}
   styles.css                all styling
   components/
     UniverseMap.tsx         SVG map: pan/zoom, labels, arrows, planet view
-    Contracts.tsx           right panel (ContractsPanel) + ContractsMenu form
-    AlertsMenu.tsx, Menus.tsx (BasesMenu, ProfileMenu)
+    Contracts.tsx           right panel (ContractsPanel) + ContractsMenu form (fields paired in rows)
+    BasesPanel.tsx          left panel: tables "Own bases" and "Leases"
+    AlertsMenu.tsx, Menus.tsx (BasesMenu, ViewMenu, ProfileMenu)
     Inputs.tsx              NumberInput, MaterialPicker, LocationPicker, Select
     MaterialTag.tsx, Icon.tsx
 
@@ -65,15 +67,27 @@ localStorage keys: prun.profile, prun.basesEnabled (map + top bar), prun.basesPa
 prun.basesLease (manual lease flag), prun.view ({left,right} panel visibility), prun.contracts, prun.alerts.
 Defaults: map on, panel on, lease off. Helpers live in web/src/bases.ts.
 
-Left panel (BasesPanel): per base, workforce burn and production burn (days until the limiting material
-runs out, gross consumption), running/total lines, and a countdown to when the RUNNING orders finish
-(queue ignored). Backend: internal/poller/burn.go, data from FIO /workforce/{user} and /production/{user}.
-UNVERIFIED against a real account: workforce field names (UnitsPerInterval assumed per day) and order
-fields CompletionEpochMs/DurationMs/Recurring. Compare burn numbers with the game.
-Profile export/import (JSON, version 1) covers profile, toggled bases, contracts, alerts;
+Left panel (BasesPanel): titled "Bases"; two tables, "Own bases" and "Leases" (manual flag), sorted by
+lowest burn first. Columns (icon-only headers): base name, workforce burn (days), production burn (days),
+finish time. Burn colours: <=3 days red, <=7 days yellow (burnLevel in bases.ts). A red "!" after the
+name means running orders < production slots (sum of line Capacity). Finish = latest completion of the
+RUNNING orders (queue ignored), red when before the next local midnight. Burn is days until the
+limiting material runs out (gross consumption; tooltip shows the material).
+Backend: internal/poller/burn.go, from FIO /workforce/{user} and /production/{user}.
+UNVERIFIED against a real account: workforce field names (UnitsPerInterval assumed per day), order
+fields CompletionEpochMs/DurationMs/Recurring and line Capacity. Compare numbers with the game.
+Snapshot Base.lines = {running orders, total slots}.
+
+Panels: both side panels float over the map (absolute, 10px from top and sides, max-height
+100% - 20px, own scrollbar). Each has a hide button; when hidden a small floating button in the
+top corner restores it. State is prun.view, also toggled from the View menu.
+Initial map zoom fits all visible systems (owned/enabled bases + contract destinations).
+
+Profile export/import (JSON, version 1) covers profile, toggled bases, panel/lease flags, view, contracts, alerts
+(panel/lease/view are optional so older files import);
 FIO key only exported if the checkbox is ticked; import keeps the existing key if absent.
 
-Header: left Contracts / Bases / Alerts (x); centre = ICA balance (snapshot.ica, from FIO
+Header: left Contracts / Bases / View / Alerts (x); centre = ICA balance (snapshot.ica, from FIO
 /rain/userliquid, WALLET sources with Currency ICA; optional, hidden if unavailable) followed by
 summed stock of currently-output
 materials of enabled bases; right = FIO last-pull indicator (click to resync) + Profile
