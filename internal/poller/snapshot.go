@@ -1,0 +1,122 @@
+// Package poller turns FIO responses into per-user snapshots and keeps them fresh.
+package poller
+
+import (
+	"regexp"
+	"sort"
+	"time"
+
+	"prunapp/internal/fio"
+	"prunapp/internal/store"
+)
+
+type Base struct {
+	SiteID     string             `json:"siteId"`
+	PlanetID   string             `json:"planetId"`
+	PlanetName string             `json:"planetName"`
+	System     string             `json:"system"`
+	Outputs    []string           `json:"outputs"`  // active outputs, or the last-made one when idle
+	Inputs     []string           `json:"inputs"`   // inputs consumed by the base's orders
+	Making     bool               `json:"making"`   // false when FIO shows nothing running
+	Produced   []string           `json:"produced"` // everything this base has made so far
+	Storage    map[string]float64 `json:"storage"`
+}
+
+type Snapshot struct {
+	User     string    `json:"user"`
+	LastPull time.Time `json:"lastPull"`
+	Bases    []Base    `json:"bases"`
+}
+
+var planetSuffix = regexp.MustCompile(`[a-z]+$`)
+
+// SystemOf derives the system natural id from a planet natural id (VH-331a -> VH-331).
+func SystemOf(planetNaturalID string) string {
+	return planetSuffix.ReplaceAllString(planetNaturalID, "")
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// BuildSnapshot combines FIO data with the user's history, mutating hist with newly seen materials.
+func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.ProductionLine, stor []fio.StorageBlock, hist map[string]*store.BaseHistory) Snapshot {
+	snap := Snapshot{User: user, LastPull: now, Bases: []Base{}}
+	for _, site := range sites {
+		id := site.PlanetIdentifier
+		h := hist[id]
+		if h == nil {
+			h = &store.BaseHistory{}
+			hist[id] = h
+		}
+		if h.Outputs == nil {
+			h.Outputs = map[string]time.Time{}
+		}
+		if h.Inputs == nil {
+			h.Inputs = map[string]time.Time{}
+		}
+
+		active := map[string]bool{}
+		inputs := map[string]bool{}
+		for _, line := range prod {
+			if line.SiteID != site.SiteID && !(line.SiteID == "" && line.PlanetNaturalID == id) {
+				continue
+			}
+			for _, o := range line.Orders {
+				for _, in := range o.Inputs {
+					inputs[in.MaterialTicker] = true
+				}
+				if o.StartedEpochMs == nil || o.IsHalted {
+					continue
+				}
+				for _, out := range o.Outputs {
+					active[out.MaterialTicker] = true
+				}
+			}
+		}
+
+		for t := range active {
+			h.Outputs[t] = now
+		}
+		for t := range inputs {
+			h.Inputs[t] = now
+		}
+		if len(active) > 0 && !active[h.LastOutput] {
+			h.LastOutput = sortedKeys(active)[0]
+		}
+
+		outs := sortedKeys(active)
+		if len(outs) == 0 && h.LastOutput != "" {
+			outs = []string{h.LastOutput}
+		}
+
+		storage := map[string]float64{}
+		for _, blk := range stor {
+			if blk.Type != "STORE" || blk.AddressableID != site.SiteID {
+				continue
+			}
+			for _, it := range blk.StorageItems {
+				storage[it.MaterialTicker] += it.MaterialAmount
+			}
+		}
+
+		snap.Bases = append(snap.Bases, Base{
+			SiteID:     site.SiteID,
+			PlanetID:   id,
+			PlanetName: site.PlanetName,
+			System:     SystemOf(id),
+			Outputs:    outs,
+			Inputs:     sortedKeys(inputs),
+			Making:     len(active) > 0,
+			Produced:   sortedKeys(h.Outputs),
+			Storage:    storage,
+		})
+	}
+	sort.Slice(snap.Bases, func(i, j int) bool { return snap.Bases[i].PlanetName < snap.Bases[j].PlanetName })
+	return snap
+}

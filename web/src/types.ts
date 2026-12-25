@@ -1,0 +1,46 @@
+export interface Planet { id: string; name: string }
+export interface System {
+  sid: string
+  name: string
+  id: string
+  type: string
+  x: number
+  y: number
+  z: number
+  connections: string[]
+  planets: Planet[]
+}
+export interface Universe { systems: System[] }
+export interface Material { ticker: string; name: string; category: string; weight: number; volume: number }
+export type Materials = Record<string, Material>
+
+export interface Base {
+  siteId: string
+  planetId: string
+  planetName: string
+  system: string
+  outputs: string[]
+  inputs: string[]
+  making: boolean
+  produced: string[]
+  storage: Record<string, number>
+}
+export interface Snapshot { user: string; lastPull: string; bases: Base[] }
+
+export interface Profile { user: string; key: string }
+
+export interface Contract {
+  id: string
+  side: 'buy' | 'sell'
+  amount: number
+  ticker: string
+  price: number
+  every: number // schedule, days
+  delay: number // days before the schedule starts
+  startDate: string // yyyy-mm-dd the contract was created
+  from?: string // system or planet natural id
+  to?: string
+}
+
+export type AlertOp = 'eq' | 'lt' | 'gt'
+export interface Alert { id: string; ticker: string; base: string; op: AlertOp; amount: number }

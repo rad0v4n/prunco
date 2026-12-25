@@ -1,0 +1,64 @@
+package fio
+
+type SystemStar struct {
+	SystemID    string `json:"SystemId"`
+	Name        string
+	NaturalID   string `json:"NaturalId"`
+	Type        string
+	PositionX   float64
+	PositionY   float64
+	PositionZ   float64
+	Connections []struct {
+		ConnectingID string `json:"ConnectingId"`
+	}
+}
+
+type Material struct {
+	Ticker       string
+	Name         string
+	CategoryName string
+	Weight       float64
+	Volume       float64
+}
+
+type PlanetListItem struct {
+	PlanetNaturalID string `json:"PlanetNaturalId"`
+	PlanetName      string
+}
+
+type Site struct {
+	SiteID           string `json:"SiteId"`
+	PlanetID         string `json:"PlanetId"`
+	PlanetIdentifier string
+	PlanetName       string
+}
+
+type MaterialAmount struct {
+	MaterialTicker string
+	MaterialAmount float64
+}
+
+type ProductionOrder struct {
+	Inputs         []MaterialAmount
+	Outputs        []MaterialAmount
+	StartedEpochMs *int64
+	IsHalted       bool
+}
+
+type ProductionLine struct {
+	SiteID          string `json:"SiteId"`
+	PlanetNaturalID string `json:"PlanetNaturalId"`
+	Type            string
+	Orders          []ProductionOrder
+}
+
+type StorageItem struct {
+	MaterialTicker string
+	MaterialAmount float64
+}
+
+type StorageBlock struct {
+	AddressableID string `json:"AddressableId"`
+	Type          string
+	StorageItems  []StorageItem
+}

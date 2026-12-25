@@ -1,0 +1,18 @@
+# PrUn Companion
+
+Local Prosperous Universe tool: Go backend (FIO proxy/cache) + React frontend, served at http://127.0.0.1:8080.
+
+## Run
+```
+make run         # builds web/ into the Go binary, then starts it
+```
+Flags: `-addr`, `-data` (default `data/store.json`), `-fio`, `-poll` (default 10m).
+Dev: `go run .` plus `cd web && npm run dev` (Vite proxies `/api`).
+
+## Usage
+Open **Profile**, enter your FIO username and API key (stored in the browser only; the backend keeps it in memory to poll FIO every 10 minutes). Click the "FIO: … ago" indicator to pull immediately.
+
+- Browser (localStorage): profile, base toggles, contracts, alert rules.
+- Backend (`data/store.json`): material weights/volumes (fetched once), universe cache, per-base production history (used to show the last-made material for idle bases).
+- Map: top-down X/Z projection. Zoom in fully on a system to get the "Show planets" toggle.
+- Alerts count in `Alerts (x)` is the number of rules currently true; Reset re-pulls FIO and re-evaluates.

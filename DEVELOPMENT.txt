@@ -1,0 +1,108 @@
+PRUN COMPANION - DEVELOPMENT NOTES
+==================================
+
+Local web app for Prosperous Universe, built on FIO (https://rest.fnar.net).
+Go backend + React/Vite/TypeScript frontend, served at http://127.0.0.1:8080.
+
+RUN / BUILD
+-----------
+  make web     build frontend into web/dist (embedded into the Go binary)
+  make build   frontend + Go binary
+  make run     build and run the server
+  make test    go test + vitest
+Dev mode: run the Go server, then `cd web && npm run dev` (Vite proxies /api to :8080).
+Frontend only: cd web && npm run build && npm test
+Notes:
+- `vite build` deletes web/dist/.gitkeep; web/embed.go (//go:embed all:dist) needs dist to exist.
+- NixOS: for curl against FIO use `export SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt`.
+- Go 1.24+ (module `prunapp`), Node 24.
+
+LAYOUT
+------
+main.go                     server entry, flags, embeds web/dist
+internal/fio/               FIO HTTP client + types
+internal/store/store.go     JSON file store (data/store.json, gitignored)
+internal/poller/            snapshot building (BuildSnapshot) + 10-min poller
+internal/api/api.go         HTTP handlers
+web/src/
+  App.tsx                   top-level state, header, menus, import/export wiring
+  api.ts, types.ts          backend client and shared types
+  useLocalStorage.ts        persisted state hook
+  schedule.ts               contract scheduling (nextDue, sorting, formatDue) + test
+  alerts.ts                 alert evaluation + outputTotals (header amounts) + test
+  materials.ts              material search/displayName + test
+  locations.ts              system/planet location list, resolveLoc
+  profileIO.ts              export/import bundle build + validation + test
+  colors.ts                 material category -> {bg, fg}
+  styles.css                all styling
+  components/
+    UniverseMap.tsx         SVG map: pan/zoom, labels, arrows, planet view
+    Contracts.tsx           right panel (ContractsPanel) + ContractsMenu form
+    AlertsMenu.tsx, Menus.tsx (BasesMenu, ProfileMenu)
+    Inputs.tsx              NumberInput, MaterialPicker, LocationPicker, Select
+    MaterialTag.tsx, Icon.tsx
+
+BACKEND API
+-----------
+GET  /api/universe    systems + planets (cached)
+GET  /api/materials   ticker -> {name, category, weight, volume}; fetched once, cached in store
+POST /api/sync        headers X-FIO-User, X-FIO-Key; pulls now, registers user for polling
+GET  /api/snapshot    header X-FIO-User; bases, outputs, inputs, storage, lastPull
+- API keys are kept in memory only (never logged or written to disk); poller runs every 10 min.
+- FIO endpoints: public /systemstars, /material/allmaterials, /planet/allplanets;
+  authed (Authorization: <apikey>) /sites/{user}, /production/{user}, /storage/{user}.
+  The swagger has no response schemas; parsing is based on known formats and was only
+  tested with a mock server and a real-FIO universe check (698 systems, 4576 planets).
+- Planet -> system: natural id minus trailing lowercase letters (VH-331a -> VH-331).
+  System Name may differ from NaturalId (VH-331 = "Hortus", planet VH-331a = "Promitor").
+- BuildSnapshot: base outputs = outputs of started, non-halted orders; if none, falls back
+  to the last output from stored history ("what was made so far"). Inputs come from all
+  orders. Storage counts only STORE blocks whose AddressableId equals the site id.
+
+FRONTEND BEHAVIOUR
+------------------
+localStorage keys: prun.profile, prun.basesEnabled, prun.contracts, prun.alerts.
+Profile export/import (JSON, version 1) covers profile, toggled bases, contracts, alerts;
+FIO key only exported if the checkbox is ticked; import keeps the existing key if absent.
+
+Header: left Contracts / Bases / Alerts (x); centre = summed stock of currently-output
+materials of enabled bases; right = FIO last-pull indicator (click to resync) + Profile
+(icon only, plus username). Menus close on outside mousedown (capture phase, so picker
+items that re-render don't count as outside) or Esc.
+
+Contracts: {id, side, amount, ticker, price, every, delay, startDate, from?, to?}.
+Delay may be negative and applies once: first due = startDate + delay, then every N days.
+Saving/editing resets startDate to today. Panel sorted by next due; red outline = buy,
+green = sell; total price is the focal element; weight/volume from cached materials.
+Locations are system or planet natural ids.
+
+Alerts: {id, ticker, base(planetId), op eq|lt|gt, amount}; the (x) count = rules currently
+true, computed live from storage. "Refresh alerts" re-syncs FIO. Active alerts removable.
+
+Map (UniverseMap.tsx):
+- World coords (x, -y) (FIO Y is the vertical axis of the galaxy; Z is thickness).
+- MAX_SCALE 28 px/unit, PLANET_RING 5.5 units; min scale fits the whole universe; initial
+  view fits owned systems (capped at 0.4*MAX_SCALE).
+- Planet view is automatic for the system nearest the view centre once scale >= 0.5*MAX_SCALE.
+- Owned+enabled systems white, contract-destination systems blue, others grey/dim.
+- Output chips (tickers) right of system name, or next to planets in planet view.
+  Chip offsets use CHAR_W (system names, 13px mono) and 7.3/char for planet names (12px);
+  change them together with font sizes.
+- Green arrows: base output used as input of another base. Blue arrows: contract from -> to.
+
+UI RULES (user preferences)
+---------------------------
+- No rounded corners (border-radius: 0 !important).
+- NO GLOW anywhere (no text-shadow/box-shadow/drop-shadow). Filled rectangles are fine.
+- Dark near-black neutral grey palette; per-menu accent colours; Alerts (x) turns red at x>=1.
+- Material tags use category colours (bg/fg tiles). Icons are inline SVG (Icon.tsx); the four
+  header icons are solid shapes.
+- Custom dropdowns (Select, MaterialPicker, LocationPicker) instead of native select/datalist;
+  inputs use neutral focus border (not the menu accent).
+- Fields containing buttons are div.field, not label (a label would forward clicks to "-").
+
+KNOWN GAPS / IDEAS
+------------------
+- Nothing has been verified visually in a browser by the assistant; check map orientation
+  and styling against https://universemap.taiyibureau.de/.
+- Real FIO response parsing for sites/production/storage only tested against a mock.

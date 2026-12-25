@@ -1,0 +1,277 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { categoryColor } from '../colors'
+import { systemOfLoc } from '../locations'
+import type { Base, Contract, Materials, System, Universe } from '../types'
+
+interface Props {
+  universe: Universe
+  bases: Base[] // only bases toggled on
+  contracts: Contract[]
+  materials: Materials
+}
+
+interface View { scale: number; cx: number; cy: number }
+
+const MAX_SCALE = 28 // px per world unit; at this zoom the planet ring of a system is readable
+const PLANET_RING = 5.5 // world units
+const CHAR_W = 7.8
+const GREEN = '#3ddc84'
+const BLUE = '#4aa3ff'
+
+const fitView = (pts: [number, number][], w: number, h: number, pad: number, cap = MAX_SCALE): View => {
+  const xs = pts.map((p) => p[0])
+  const ys = pts.map((p) => p[1])
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const scale = Math.min(cap, (w - pad * 2) / Math.max(x1 - x0, 1), (h - pad * 2) / Math.max(y1 - y0, 1))
+  return { scale, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }
+}
+
+function Chips({ x, y, tickers, materials }: { x: number; y: number; tickers: string[]; materials: Materials }) {
+  let cx = x
+  return (
+    <g>
+      {tickers.map((t) => {
+        const w = t.length * CHAR_W + 8
+        const { bg, fg } = categoryColor(materials[t]?.category)
+        const el = (
+          <g key={t} transform={`translate(${cx},${y - 9})`}>
+            <rect width={w} height={18} fill={bg} stroke={fg} strokeWidth={1} />
+            <text x={4} y={14} fill={fg} fontSize={13} fontFamily="monospace">{t}</text>
+          </g>
+        )
+        cx += w + 3
+        return el
+      })}
+    </g>
+  )
+}
+
+function Arrow({ a, b, color, id }: { a: [number, number]; b: [number, number]; color: string; id: string }) {
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const len = Math.hypot(dx, dy)
+  if (len < 14) return null
+  const ux = dx / len
+  const uy = dy / len
+  return (
+    <line
+      x1={a[0] + ux * 8} y1={a[1] + uy * 8} x2={b[0] - ux * 10} y2={b[1] - uy * 10}
+      stroke={color} strokeWidth={1.6} markerEnd={`url(#${id})`} opacity={0.9}
+    />
+  )
+}
+
+export function UniverseMap({ universe, bases, contracts, materials }: Props) {
+  const box = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  const [view, setView] = useState<View | null>(null)
+  const interacted = useRef(false)
+  const fittedOwned = useRef(false)
+  const drag = useRef<{ x: number; y: number } | null>(null)
+
+  const sysById = useMemo(() => new Map(universe.systems.map((s) => [s.id, s])), [universe])
+  const allPts = useMemo(() => universe.systems.map((s) => [s.x, -s.y] as [number, number]), [universe])
+  const minScale = size.w ? fitView(allPts, size.w, size.h, 30, Infinity).scale : 0.1
+
+  const basesBySystem = useMemo(() => {
+    const m = new Map<string, Base[]>()
+    for (const b of bases) m.set(b.system, [...(m.get(b.system) ?? []), b])
+    return m
+  }, [bases])
+  const destSystems = useMemo(
+    () => new Set(contracts.map((c) => (c.to ? systemOfLoc(c.to) : '')).filter(Boolean)),
+    [contracts],
+  )
+
+  useEffect(() => {
+    const el = box.current!
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const clamp = (v: View): View => {
+    const scale = Math.min(MAX_SCALE, Math.max(minScale, v.scale))
+    const xs = allPts.map((p) => p[0])
+    const ys = allPts.map((p) => p[1])
+    return {
+      scale,
+      cx: Math.min(Math.max(v.cx, Math.min(...xs)), Math.max(...xs)),
+      cy: Math.min(Math.max(v.cy, Math.min(...ys)), Math.max(...ys)),
+    }
+  }
+
+  // Initial view: whole universe, then zoom onto the owned systems once bases are known.
+  useEffect(() => {
+    if (!size.w || interacted.current) return
+    const owned = [...basesBySystem.keys()].map((id) => sysById.get(id)).filter((s): s is System => !!s)
+    if (owned.length) {
+      fittedOwned.current = true
+      setView(clamp(fitView(owned.map((s) => [s.x, -s.y]), size.w, size.h, 120, MAX_SCALE * 0.4)))
+    } else if (!fittedOwned.current) {
+      setView(clamp(fitView(allPts, size.w, size.h, 30, Infinity)))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.w, size.h, basesBySystem, sysById, allPts])
+
+  const viewRef = useRef(view)
+  viewRef.current = view
+  const clampRef = useRef(clamp)
+  clampRef.current = clamp
+
+  useEffect(() => {
+    const el = box.current!
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const v = viewRef.current
+      if (!v) return
+      interacted.current = true
+      const r = el.getBoundingClientRect()
+      const mx = e.clientX - r.left - r.width / 2
+      const my = e.clientY - r.top - r.height / 2
+      const scale = Math.min(MAX_SCALE, Math.max(minScaleRef.current, v.scale * Math.exp(-e.deltaY * 0.0015)))
+      const wx = v.cx + mx / v.scale
+      const wy = v.cy + my / v.scale
+      setView(clampRef.current({ scale, cx: wx - mx / scale, cy: wy - my / scale }))
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+  const minScaleRef = useRef(minScale)
+  minScaleRef.current = minScale
+
+  if (!view || !size.w) return <div className="map" ref={box} />
+
+  const sx = (x: number) => size.w / 2 + (x - view.cx) * view.scale
+  const sy = (y: number) => size.h / 2 + (y - view.cy) * view.scale
+  const visible = (x: number, y: number, m = 160) => x > -m && y > -m && x < size.w + m && y < size.h + m
+
+  // Planet view switches on by itself for the system under the view centre once zoomed in far enough.
+  let expandedId: string | undefined
+  if (view.scale >= MAX_SCALE * 0.5) {
+    let best = Infinity
+    for (const s of universe.systems) {
+      const d = Math.hypot(s.x - view.cx, -s.y - view.cy)
+      if (d < best) { best = d; expandedId = s.id }
+    }
+    if (best * view.scale > 260) expandedId = undefined
+  }
+
+  const planetPos = (s: System, planetId: string): [number, number] | null => {
+    const i = s.planets.findIndex((p) => p.id === planetId)
+    if (i < 0) return null
+    const a = (2 * Math.PI * i) / s.planets.length - Math.PI / 2
+    return [s.x + Math.cos(a) * PLANET_RING, -s.y + Math.sin(a) * PLANET_RING]
+  }
+  // Screen point for a system or planet id; planets only get their own point when their system is in planet view.
+  const point = (loc: string): [number, number] | null => {
+    const s = sysById.get(systemOfLoc(loc))
+    if (!s) return null
+    const pp = expandedId === s.id && loc !== s.id ? planetPos(s, loc) : null
+    const [wx, wy] = pp ?? [s.x, -s.y]
+    return [sx(wx), sy(wy)]
+  }
+
+  const greenArrows: { key: string; a: [number, number]; b: [number, number] }[] = []
+  for (const a of bases) {
+    for (const b of bases) {
+      if (a === b || !a.outputs.some((t) => b.inputs.includes(t))) continue
+      const pa = point(a.planetId)
+      const pb = point(b.planetId)
+      if (pa && pb) greenArrows.push({ key: `${a.planetId}>${b.planetId}`, a: pa, b: pb })
+    }
+  }
+  const blueArrows = contracts.flatMap((c) => {
+    const pa = c.from && point(c.from)
+    const pb = c.to && point(c.to)
+    return pa && pb ? [{ key: c.id, a: pa, b: pb }] : []
+  })
+
+  const lanes: string[] = []
+  for (const s of universe.systems) {
+    for (const cid of s.connections) {
+      const t = sysById.get(cid)
+      if (!t || t.id < s.id) continue
+      const [x1, y1, x2, y2] = [sx(s.x), sy(-s.y), sx(t.x), sy(-t.y)]
+      if (visible(x1, y1, 0) || visible(x2, y2, 0)) lanes.push(`M${x1},${y1}L${x2},${y2}`)
+    }
+  }
+
+  return (
+    <div
+      className="map"
+      ref={box}
+      onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId) }}
+      onPointerUp={() => (drag.current = null)}
+      onPointerMove={(e) => {
+        if (!drag.current) return
+        interacted.current = true
+        const dx = e.clientX - drag.current.x
+        const dy = e.clientY - drag.current.y
+        drag.current = { x: e.clientX, y: e.clientY }
+        setView(clamp({ ...view, cx: view.cx - dx / view.scale, cy: view.cy - dy / view.scale }))
+      }}
+    >
+      <svg width={size.w} height={size.h}>
+        <defs>
+          {[['arrow-green', GREEN], ['arrow-blue', BLUE]].map(([id, color]) => (
+            <marker key={id} id={id} viewBox="0 0 10 10" refX={9} refY={5} markerWidth={9} markerHeight={9} orient="auto" markerUnits="userSpaceOnUse">
+              <path d="M0,0L10,5L0,10z" fill={color} />
+            </marker>
+          ))}
+        </defs>
+        <path d={lanes.join('')} stroke="#17181c" strokeWidth={1} fill="none" />
+
+        {universe.systems.map((s) => {
+          const x = sx(s.x)
+          const y = sy(-s.y)
+          if (!visible(x, y)) return null
+          const owned = basesBySystem.get(s.id)
+          const dest = !owned && destSystems.has(s.id)
+          const isExpanded = expandedId === s.id
+          const color = owned ? '#f2f4f8' : dest ? BLUE : '#6b7280'
+          const opacity = owned || dest ? 1 : 0.35
+          const r = owned || dest ? 5 : 2.5
+          const outputs = [...new Set((owned ?? []).flatMap((b) => b.outputs))]
+          return (
+            <g key={s.id}>
+              <circle cx={x} cy={y} r={r} fill={color} opacity={opacity} />
+              {(owned || dest || view.scale > 6) && (
+                <text x={x + 9} y={y + 5} fontSize={13} fill={color} opacity={owned || dest ? 1 : 0.5} fontFamily="monospace">{s.name}</text>
+              )}
+              {owned && !isExpanded && (
+                <Chips x={x + 9 + s.name.length * CHAR_W + 8} y={y} tickers={outputs} materials={materials} />
+              )}
+              {isExpanded && (
+                <g>
+                  <circle cx={x} cy={y} r={PLANET_RING * view.scale} fill="none" stroke="#1e2025" strokeDasharray="3 4" />
+                  {s.planets.map((p) => {
+                    const pp = planetPos(s, p.id)!
+                    const px = sx(pp[0])
+                    const py = sy(pp[1])
+                    const base = owned?.find((b) => b.planetId === p.id)
+                    const isDest = contracts.some((c) => c.to === p.id)
+                    const pc = base ? '#f2f4f8' : isDest ? BLUE : '#6b7280'
+                    const lit = !!base || isDest
+                    return (
+                      <g key={p.id}>
+                        <circle cx={px} cy={py} r={lit ? 5 : 3} fill={pc} opacity={lit ? 1 : 0.5} />
+                        <text x={px + 9} y={py + 5} fontSize={12} fill={pc} opacity={lit ? 1 : 0.55} fontFamily="monospace">
+                          {p.name}
+                        </text>
+                        {base && <Chips x={px + 9 + p.name.length * 7.3 + 8} y={py} tickers={base.outputs} materials={materials} />}
+                      </g>
+                    )
+                  })}
+                </g>
+              )}
+            </g>
+          )
+        })}
+
+        {greenArrows.map((a) => <Arrow key={a.key} a={a.a} b={a.b} color={GREEN} id="arrow-green" />)}
+        {blueArrows.map((a) => <Arrow key={a.key} a={a.a} b={a.b} color={BLUE} id="arrow-blue" />)}
+      </svg>
+    </div>
+  )
+}

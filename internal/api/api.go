@@ -1,0 +1,178 @@
+// Package api exposes the HTTP API consumed by the frontend.
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log"
+	"net/http"
+	"sort"
+	"strings"
+	"sync"
+
+	"prunapp/internal/fio"
+	"prunapp/internal/poller"
+	"prunapp/internal/store"
+)
+
+type Server struct {
+	FIO    *fio.Client
+	Store  *store.Store
+	Poller *poller.Service
+	Static fs.FS // built frontend, may be empty
+	uniMu  sync.Mutex
+	matMu  sync.Mutex
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/universe", s.universe)
+	mux.HandleFunc("GET /api/materials", s.materials)
+	mux.HandleFunc("POST /api/sync", s.sync)
+	mux.HandleFunc("GET /api/snapshot", s.snapshot)
+	if s.Static != nil {
+		mux.Handle("/", spa(s.Static))
+	}
+	return mux
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Printf("encode: %v", err)
+	}
+}
+
+func writeErr(w http.ResponseWriter, err error) {
+	code := http.StatusBadGateway
+	if errors.Is(err, fio.ErrUnauthorized) {
+		code = http.StatusUnauthorized
+	}
+	writeJSON(w, code, map[string]string{"error": err.Error()})
+}
+
+// spa serves static files, falling back to index.html.
+func spa(fsys fs.FS) http.Handler {
+	files := http.FileServer(http.FS(fsys))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := strings.TrimPrefix(r.URL.Path, "/")
+		if p != "" {
+			if _, err := fs.Stat(fsys, p); err != nil {
+				r.URL.Path = "/"
+			}
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) universe(w http.ResponseWriter, r *http.Request) {
+	s.uniMu.Lock()
+	defer s.uniMu.Unlock()
+	var u *store.Universe
+	s.Store.View(func(d *store.Data) { u = d.Universe })
+	if u == nil {
+		var err error
+		if u, err = s.loadUniverse(r.Context()); err != nil {
+			writeErr(w, err)
+			return
+		}
+		if err := s.Store.Update(func(d *store.Data) { d.Universe = u }); err != nil {
+			log.Printf("store: %v", err)
+		}
+	}
+	writeJSON(w, http.StatusOK, u)
+}
+
+func (s *Server) loadUniverse(ctx context.Context) (*store.Universe, error) {
+	stars, err := s.FIO.SystemStars(ctx)
+	if err != nil {
+		return nil, err
+	}
+	planets, err := s.FIO.AllPlanets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return BuildUniverse(stars, planets), nil
+}
+
+// BuildUniverse maps FIO systems and planets to the frontend model.
+func BuildUniverse(stars []fio.SystemStar, planets []fio.PlanetListItem) *store.Universe {
+	byID := map[string]string{}
+	for _, st := range stars {
+		byID[st.SystemID] = st.NaturalID
+	}
+	idx := map[string]int{}
+	u := &store.Universe{Systems: make([]store.System, 0, len(stars))}
+	for _, st := range stars {
+		conns := []string{}
+		for _, c := range st.Connections {
+			if n, ok := byID[c.ConnectingID]; ok {
+				conns = append(conns, n)
+			}
+		}
+		idx[st.NaturalID] = len(u.Systems)
+		u.Systems = append(u.Systems, store.System{
+			ID: st.SystemID, Name: st.Name, NaturalID: st.NaturalID, Type: st.Type,
+			X: st.PositionX, Y: st.PositionY, Z: st.PositionZ, Connections: conns, Planets: []store.Planet{},
+		})
+	}
+	for _, p := range planets {
+		if i, ok := idx[poller.SystemOf(p.PlanetNaturalID)]; ok {
+			u.Systems[i].Planets = append(u.Systems[i].Planets, store.Planet{NaturalID: p.PlanetNaturalID, Name: p.PlanetName})
+		}
+	}
+	for i := range u.Systems {
+		ps := u.Systems[i].Planets
+		sort.Slice(ps, func(a, b int) bool { return ps[a].NaturalID < ps[b].NaturalID })
+	}
+	return u
+}
+
+// materials returns the cached material table, fetching it from FIO only once.
+func (s *Server) materials(w http.ResponseWriter, r *http.Request) {
+	s.matMu.Lock()
+	defer s.matMu.Unlock()
+	var m map[string]store.Material
+	s.Store.View(func(d *store.Data) { m = d.Materials })
+	if len(m) == 0 {
+		list, err := s.FIO.Materials(r.Context())
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		m = map[string]store.Material{}
+		for _, x := range list {
+			m[x.Ticker] = store.Material{Ticker: x.Ticker, Name: x.Name, Category: x.CategoryName, Weight: x.Weight, Volume: x.Volume}
+		}
+		if err := s.Store.Update(func(d *store.Data) { d.Materials = m }); err != nil {
+			log.Printf("store: %v", err)
+		}
+	}
+	writeJSON(w, http.StatusOK, m)
+}
+
+func (s *Server) sync(w http.ResponseWriter, r *http.Request) {
+	user, key := r.Header.Get("X-FIO-User"), r.Header.Get("X-FIO-Key")
+	if user == "" || key == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "username and FIO key required"})
+		return
+	}
+	snap, err := s.Poller.Sync(r.Context(), user, key)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, snap)
+}
+
+func (s *Server) snapshot(w http.ResponseWriter, r *http.Request) {
+	snap, ok := s.Poller.Snapshot(r.Header.Get("X-FIO-User"))
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no data yet; sync first"})
+		return
+	}
+	writeJSON(w, http.StatusOK, snap)
+}
