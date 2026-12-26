@@ -87,6 +87,9 @@ Snapshot Base.lines = {running orders, total slots}.
 Panels: both side panels float over the map (absolute, 10px from top and sides, max-height
 100% - 20px, own scrollbar). Each has a hide button; when hidden a small floating button in the
 top corner restores it. State is prun.view, also toggled from the View menu.
+Systems with a CX (FIO /exchange/station, stored as System.cx; cache upgraded via Universe.Version) are drawn as rounded squares.
+The map's context menu is disabled; only the left button drags.
+Planet view shows for the system nearest the cursor (within 45px) once zoomed in past HOVER_SCALE; view updates are batched per frame.
 Initial map zoom fits all visible systems (owned/enabled bases + contract destinations).
 
 Profile export/import (JSON, version 1, current profile only) covers profile, toggled bases, panel/lease flags, view, contracts, alerts

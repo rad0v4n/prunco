@@ -9,6 +9,7 @@ export interface System {
   z: number
   connections: string[]
   planets: Planet[]
+  cx?: string
 }
 export interface Universe { systems: System[] }
 export interface Material { ticker: string; name: string; category: string; weight: number; volume: number }

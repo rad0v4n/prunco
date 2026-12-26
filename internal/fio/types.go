@@ -90,3 +90,10 @@ type PlanetWorkforce struct {
 	PlanetNaturalID string `json:"PlanetNaturalId"`
 	Workforces      []WorkforceLevel
 }
+
+// Station is a commodity exchange station; ComexCode is the exchange, e.g. "NC1".
+type Station struct {
+	Name            string
+	SystemNaturalID string `json:"SystemNaturalId"`
+	ComexCode       string
+}

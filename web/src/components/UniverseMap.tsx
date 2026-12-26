@@ -13,6 +13,8 @@ interface Props {
 interface View { scale: number; cx: number; cy: number }
 
 const MAX_SCALE = 28 // px per world unit; at this zoom the planet ring of a system is readable
+const HOVER_SCALE = 7 // zoom from which hovering near a system shows its planets
+const HOVER_PX = 45 // cursor distance in px that counts as near a system
 const PLANET_RING = 5.5 // world units
 const CHAR_W = 7.8
 const GREEN = '#3ddc84'
@@ -115,7 +117,11 @@ export function UniverseMap({ universe, bases, contracts, materials }: Props) {
   }, [size.w, size.h, basesBySystem, destSystems, sysById, allPts])
 
   const viewRef = useRef(view)
-  viewRef.current = view
+  const raf = useRef(0)
+  const mouse = useRef<{ x: number; y: number } | null>(null)
+  const [hoverId, setHoverId] = useState<string | undefined>()
+  const hoverRef = useRef<string | undefined>(undefined)
+  if (!raf.current) viewRef.current = view
   const clampRef = useRef(clamp)
   clampRef.current = clamp
 
@@ -132,11 +138,43 @@ export function UniverseMap({ universe, bases, contracts, materials }: Props) {
       const scale = Math.min(MAX_SCALE, Math.max(minScaleRef.current, v.scale * Math.exp(-e.deltaY * 0.0015)))
       const wx = v.cx + mx / v.scale
       const wy = v.cy + my / v.scale
-      setView(clampRef.current({ scale, cx: wx - mx / scale, cy: wy - my / scale }))
+      mouse.current = { x: e.clientX - r.left, y: e.clientY - r.top }
+      commitRef.current(clampRef.current({ scale, cx: wx - mx / scale, cy: wy - my / scale }))
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   }, [])
+  // Batch view updates to one per frame and only re-render for hover when the targeted system changes.
+  const commitRef = useRef((v: View) => { viewRef.current = v })
+  commitRef.current = (v: View) => {
+    viewRef.current = v
+    if (raf.current) return
+    raf.current = requestAnimationFrame(() => {
+      raf.current = 0
+      setView(viewRef.current)
+      updateHover()
+    })
+  }
+  const updateHover = () => {
+    const v = viewRef.current
+    const m = mouse.current
+    let next: string | undefined
+    if (v && m && v.scale >= HOVER_SCALE) {
+      const wx = v.cx + (m.x - size.w / 2) / v.scale
+      const wy = v.cy + (m.y - size.h / 2) / v.scale
+      const cur = hoverRef.current ? sysById.get(hoverRef.current) : undefined
+      const near = (t: System, reach: number) => Math.hypot(t.x - wx, -t.y - wy) * v.scale <= reach
+      if (cur && near(cur, PLANET_RING * v.scale + 30)) next = cur.id
+      else {
+        let best = HOVER_PX
+        for (const t of universe.systems) {
+          const d = Math.hypot(t.x - wx, -t.y - wy) * v.scale
+          if (d < best) { best = d; next = t.id }
+        }
+      }
+    }
+    if (next !== hoverRef.current) { hoverRef.current = next; setHoverId(next) }
+  }
   const minScaleRef = useRef(minScale)
   minScaleRef.current = minScale
 
@@ -146,16 +184,8 @@ export function UniverseMap({ universe, bases, contracts, materials }: Props) {
   const sy = (y: number) => size.h / 2 + (y - view.cy) * view.scale
   const visible = (x: number, y: number, m = 160) => x > -m && y > -m && x < size.w + m && y < size.h + m
 
-  // Planet view switches on by itself for the system under the view centre once zoomed in far enough.
-  let expandedId: string | undefined
-  if (view.scale >= MAX_SCALE * 0.5) {
-    let best = Infinity
-    for (const s of universe.systems) {
-      const d = Math.hypot(s.x - view.cx, -s.y - view.cy)
-      if (d < best) { best = d; expandedId = s.id }
-    }
-    if (best * view.scale > 260) expandedId = undefined
-  }
+  // Planet view shows for the system the cursor is close to once zoomed in.
+  const expandedId = view.scale >= HOVER_SCALE ? hoverId : undefined
 
   const planetPos = (s: System, planetId: string): [number, number] | null => {
     const i = s.planets.findIndex((p) => p.id === planetId)
@@ -201,15 +231,28 @@ export function UniverseMap({ universe, bases, contracts, materials }: Props) {
     <div
       className="map"
       ref={box}
-      onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId) }}
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        drag.current = { x: e.clientX, y: e.clientY }
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
       onPointerUp={() => (drag.current = null)}
+      onPointerCancel={() => (drag.current = null)}
+      onLostPointerCapture={() => (drag.current = null)}
+      onPointerLeave={() => { mouse.current = null; updateHover() }}
       onPointerMove={(e) => {
-        if (!drag.current) return
+        const r = e.currentTarget.getBoundingClientRect()
+        mouse.current = { x: e.clientX - r.left, y: e.clientY - r.top }
+        // A drag whose button release was missed must not keep following the mouse.
+        if (e.buttons === 0) drag.current = null
+        if (!drag.current) { updateHover(); return }
         interacted.current = true
         const dx = e.clientX - drag.current.x
         const dy = e.clientY - drag.current.y
         drag.current = { x: e.clientX, y: e.clientY }
-        setView(clamp({ ...view, cx: view.cx - dx / view.scale, cy: view.cy - dy / view.scale }))
+        const v = viewRef.current!
+        commitRef.current(clamp({ ...v, cx: v.cx - dx / v.scale, cy: v.cy - dy / v.scale }))
       }}
     >
       <svg width={size.w} height={size.h}>
@@ -231,11 +274,15 @@ export function UniverseMap({ universe, bases, contracts, materials }: Props) {
           const isExpanded = expandedId === s.id
           const color = owned ? '#f2f4f8' : dest ? BLUE : '#6b7280'
           const opacity = owned || dest ? 1 : 0.35
-          const r = owned || dest ? 5 : 2.5
+          const r = owned || dest ? 5 : s.cx ? 3.5 : 2.5
           const outputs = [...new Set((owned ?? []).flatMap((b) => b.outputs))]
           return (
             <g key={s.id}>
-              <circle cx={x} cy={y} r={r} fill={color} opacity={opacity} />
+              {s.cx ? (
+                <rect x={x - r} y={y - r} width={2 * r} height={2 * r} rx={r * 0.35} fill={color} opacity={opacity} />
+              ) : (
+                <circle cx={x} cy={y} r={r} fill={color} opacity={opacity} />
+              )}
               {(owned || dest || view.scale > 6) && (
                 <text x={x + 9} y={y + 5} fontSize={13} fill={color} opacity={owned || dest ? 1 : 0.5} fontFamily="monospace">{s.name}</text>
               )}

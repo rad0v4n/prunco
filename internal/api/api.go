@@ -73,14 +73,19 @@ func (s *Server) universe(w http.ResponseWriter, r *http.Request) {
 	defer s.uniMu.Unlock()
 	var u *store.Universe
 	s.Store.View(func(d *store.Data) { u = d.Universe })
-	if u == nil {
-		var err error
-		if u, err = s.loadUniverse(r.Context()); err != nil {
+	if u == nil || u.Version < store.UniverseVersion {
+		fresh, err := s.loadUniverse(r.Context())
+		switch {
+		case err == nil:
+			u = fresh
+			if err := s.Store.Update(func(d *store.Data) { d.Universe = u }); err != nil {
+				log.Printf("store: %v", err)
+			}
+		case u == nil:
 			writeErr(w, err)
 			return
-		}
-		if err := s.Store.Update(func(d *store.Data) { d.Universe = u }); err != nil {
-			log.Printf("store: %v", err)
+		default:
+			log.Printf("universe refresh: %v", err) // keep serving the older cache
 		}
 	}
 	writeJSON(w, http.StatusOK, u)
@@ -95,7 +100,27 @@ func (s *Server) loadUniverse(ctx context.Context) (*store.Universe, error) {
 	if err != nil {
 		return nil, err
 	}
-	return BuildUniverse(stars, planets), nil
+	u := BuildUniverse(stars, planets)
+	// Stations only add the CX marker, so a failure here must not block the map.
+	if stations, err := s.FIO.Stations(ctx); err != nil {
+		log.Printf("stations: %v", err)
+		u.Version = 0
+	} else {
+		AddExchanges(u, stations)
+	}
+	return u, nil
+}
+
+// AddExchanges marks the systems that contain a commodity exchange.
+func AddExchanges(u *store.Universe, stations []fio.Station) {
+	cx := map[string]string{}
+	for _, st := range stations {
+		cx[st.SystemNaturalID] = st.ComexCode
+	}
+	for i := range u.Systems {
+		u.Systems[i].CX = cx[u.Systems[i].NaturalID]
+	}
+	u.Version = store.UniverseVersion
 }
 
 // BuildUniverse maps FIO systems and planets to the frontend model.

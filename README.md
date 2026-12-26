@@ -21,7 +21,8 @@ The map in the centre, the bases panel on the left (burn times, finish times and
   - Systems where you have no base (and that are not a contract destination) are greyed out.
   - Systems with an enabled base are labelled with what the bases there currently produce (for example `GRN`). If FIO says a base is idle, the material it made last is used.
   - Green arrows point from a base whose output is an input of another base. Blue arrows point from a contract's start location to its destination. Systems that are only a contract destination are drawn blue.
-  - Zooming in far enough switches a system to its planets: labels and arrows then move to the individual planets.
+  - Systems with a commodity exchange (CX) are drawn as rounded squares instead of circles.
+  - Zooming in and hovering close to a system switches it to its planets: labels and arrows then move to the individual planets.
 - **Top bar** with your ICA balance and the current stock of every material your enabled bases produce. Hover a material to see the amount now, what the running orders will add, and the amount after they finish. Hover the ICA balance to see all your currencies. The bar also shows when FIO data was last pulled (click it to pull again).
 - **Bases panel** (left) with one row per base: days of workforce supplies left, days of production inputs left, when the running orders finish, and the materials they will yield (for example `+452 GRN`). Burn values are red at 3 days or less and yellow at 7 days or less. A red tint and a `!` mean not all production slots are in use. Leases are listed separately from your own bases.
 - **Contracts panel** (right) with all your recurring buy and sell contracts: price, total, weight, volume and when the next one is due. Buy contracts have a red edge and sell contracts a green edge, sorted by next due date.

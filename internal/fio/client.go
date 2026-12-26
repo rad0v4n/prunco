@@ -59,6 +59,11 @@ func (c *Client) SystemStars(ctx context.Context) ([]SystemStar, error) {
 	return out, c.get(ctx, "/systemstars", "", &out)
 }
 
+func (c *Client) Stations(ctx context.Context) ([]Station, error) {
+	var out []Station
+	return out, c.get(ctx, "/exchange/station", "", &out)
+}
+
 func (c *Client) Materials(ctx context.Context) ([]Material, error) {
 	var out []Material
 	return out, c.get(ctx, "/material/allmaterials", "", &out)

@@ -33,9 +33,14 @@ type System struct {
 	Z           float64  `json:"z"`
 	Connections []string `json:"connections"`
 	Planets     []Planet `json:"planets"`
+	CX          string   `json:"cx,omitempty"` // commodity exchange code when the system has one
 }
 
+// UniverseVersion is bumped when the cached universe gains data, so old caches get rebuilt.
+const UniverseVersion = 2
+
 type Universe struct {
+	Version int      `json:"version,omitempty"`
 	Systems []System `json:"systems"`
 }
 
