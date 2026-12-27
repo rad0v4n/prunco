@@ -1,12 +1,14 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getMaterials, getSnapshot, getUniverse, syncNow } from './api'
-import { isTriggered, outputTotals } from './alerts'
+import { OP_LABEL, currentAmount, isTriggered, outputTotals } from './alerts'
 import { AlertsMenu } from './components/AlertsMenu'
 import { ContractsMenu, ContractsPanel } from './components/Contracts'
 import { BasesPanel } from './components/BasesPanel'
 import { BasesMenu, ProfileMenu, ViewMenu } from './components/Menus'
 import { HoverTip } from './components/HoverTip'
 import { Icon } from './components/Icon'
+import { SuppliesView } from './components/SuppliesView'
+import { DEFAULT_SUPPLIES, type Mode, type SupplySettings, type Tool } from './supplies'
 import { MaterialTag } from './components/MaterialTag'
 import { UniverseMap } from './components/UniverseMap'
 import { buildBundle, parseBundle } from './profileIO'
@@ -68,6 +70,9 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
   const [contracts, setContracts] = useLocalStorage<Contract[]>(scopedKey(id, 'contracts'), [])
   const [alerts, setAlerts] = useLocalStorage<Alert[]>(scopedKey(id, 'alerts'), [])
 
+  const [mode, setMode] = useLocalStorage<Mode>(scopedKey(id, 'mode'), 'overview')
+  const [tool, setTool] = useLocalStorage<Tool>(scopedKey(id, 'tool'), 'supplies')
+  const [supplySettings, setSupplySettings] = useLocalStorage<SupplySettings>(scopedKey(id, 'supplies'), DEFAULT_SUPPLIES)
   const [universe, setUniverse] = useState<Universe | null>(null)
   const [materials, setMaterials] = useState<Materials>({})
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -111,7 +116,9 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
   const ownedPanel = panelBases.filter((b) => !isLease(leaseFlags, b.planetId))
   const leasedPanel = panelBases.filter((b) => isLease(leaseFlags, b.planetId))
   const totals = useMemo(() => outputTotals(activeBases), [activeBases])
-  const triggered = alerts.filter((a) => isTriggered(a, allBases)).length
+  const [dismissed, setDismissed] = useState<string[]>([])
+  const hits = alerts.filter((a) => isTriggered(a, allBases) && !dismissed.includes(a.id))
+  const triggered = hits.length
 
   const headerRef = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -129,7 +136,7 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
   }, [open])
 
   const exportProfile = (includeKey: boolean) => {
-    const bundle = buildBundle(profile, enabled, contracts, alerts, includeKey, { basesPanel: panelFlags, basesLease: leaseFlags, view })
+    const bundle = buildBundle(profile, enabled, contracts, alerts, includeKey, { basesPanel: panelFlags, basesLease: leaseFlags, view, supplies: supplySettings })
     const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }))
     const a = document.createElement('a')
     a.href = url
@@ -143,11 +150,13 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
     setPanelFlags(b.basesPanel ?? {})
     setLeaseFlags(b.basesLease ?? {})
     setView(b.view ?? DEFAULT_VIEW)
+    setSupplySettings(b.supplies ?? DEFAULT_SUPPLIES)
     setContracts(b.contracts)
     setAlerts(b.alerts)
     setProfile({ user: b.profile.user, key: b.profile.key ?? profile.key })
   }
 
+  const overview = mode === 'overview'
   const toggle = (m: MenuName) => setOpen(open === m ? null : m)
   const btn = (m: MenuName, label: string, extra = '') => (
     <button className={`btn-${m} ${open === m ? 'active' : ''} ${extra}`} onClick={() => toggle(m)}>
@@ -159,10 +168,25 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
     <div className="app">
       <header ref={headerRef}>
         <div className="left">
-          {btn('contracts', 'Contracts')}
-          {btn('bases', 'Bases')}
-          {btn('view', 'View')}
-          {btn('alerts', `Alerts (${triggered})`, triggered > 0 ? 'alert-on' : '')}
+          <button
+            className="btn-mode"
+            title={overview ? 'Overview (click for tools)' : 'Tools (click for overview)'}
+            onClick={() => { setOpen(null); setMode(overview ? 'tools' : 'overview') }}
+          >
+            <Icon name={overview ? 'eye' : 'hammer'} size={18} />
+          </button>
+          {overview ? (
+            <>
+              {btn('contracts', 'Contracts')}
+              {btn('bases', 'Bases')}
+              {btn('view', 'View')}
+              {btn('alerts', `Alerts (${triggered})`, triggered > 0 ? 'alert-on' : '')}
+            </>
+          ) : (
+            <button className={`btn-tool ${tool === 'supplies' ? 'active' : ''}`} onClick={() => setTool('supplies')}>
+              <Icon name="supplies" /> Supplies
+            </button>
+          )}
         </div>
         <div className="totals">
           {snapshot?.ica !== undefined && (
@@ -175,7 +199,7 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
               <Icon name="coin" size={16} /> {snapshot.ica.toLocaleString(undefined, { maximumFractionDigits: 0 })} ICA
             </HoverTip>
           )}
-          {totals.map((t) => (
+          {overview && totals.map((t) => (
             <HoverTip
               key={t.ticker}
               tip={<>
@@ -194,7 +218,7 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
           </button>
           {btn('profile', profile.user || 'Profile')}
         </div>
-        {open && (
+        {open && (overview || open === 'profile') && (
           <div className={`menu menu-${open}`}>
             {open === 'contracts' && <ContractsMenu contracts={contracts} setContracts={setContracts} materials={materials} locs={locs} />}
             {open === 'bases' && <BasesMenu
@@ -203,7 +227,11 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
               />}
             {open === 'view' && <ViewMenu view={view} setView={setView} />}
             {open === 'alerts' && (
-              <AlertsMenu alerts={alerts} setAlerts={setAlerts} bases={allBases} materials={materials} onRefresh={sync} />
+              <AlertsMenu
+                alerts={alerts} setAlerts={setAlerts} bases={allBases} materials={materials} dismissed={dismissed}
+                onDismiss={(aid) => setDismissed((d) => [...d, aid])}
+                onRefresh={async () => { setDismissed([]); await sync() }}
+              />
             )}
             {open === 'profile' && (
               <ProfileMenu
@@ -222,25 +250,47 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
         )}
       </header>
       {error && <div className="banner">{error}</div>}
-      <main>
-        {view.left ? (
-          <BasesPanel bases={ownedPanel} leases={leasedPanel} materials={materials} now={tick} onHide={() => setView({ ...view, left: false })} />
-        ) : (
-          <button className="rail rail-left" title="Show bases panel" onClick={() => setView({ ...view, left: true })}>»</button>
-        )}
-        <div className="center">
-          {universe ? (
-            <UniverseMap universe={universe} bases={activeBases} contracts={contracts} materials={materials} />
+      {overview ? (
+    <main>
+          {view.left ? (
+            <BasesPanel bases={ownedPanel} leases={leasedPanel} materials={materials} now={tick} onHide={() => setView({ ...view, left: false })} />
           ) : (
-            <div className="muted pad">Loading universe…</div>
+            <button className="rail rail-left" title="Show bases panel" onClick={() => setView({ ...view, left: true })}>»</button>
           )}
-        </div>
-        {view.right ? (
-          <ContractsPanel contracts={contracts} materials={materials} onHide={() => setView({ ...view, right: false })} />
-        ) : (
-          <button className="rail rail-right" title="Show contracts panel" onClick={() => setView({ ...view, right: true })}>«</button>
-        )}
-      </main>
+          <div className="center">
+            <div className="toasts">
+              {hits.map((a) => (
+                <div key={a.id} className="toast">
+                  <span>
+                    <MaterialTag ticker={a.ticker} materials={materials} /> on {allBases.find((b) => b.planetId === a.base)?.planetName ?? a.base}:{' '}
+                    <strong>{currentAmount(a, allBases)}</strong> ({OP_LABEL[a.op]} {a.amount})
+                  </span>
+                  <button title="Close" onClick={() => setDismissed((d) => [...d, a.id])}><Icon name="close" /></button>
+                </div>
+              ))}
+            </div>
+            {universe ? (
+              <UniverseMap universe={universe} bases={activeBases} contracts={contracts} materials={materials} />
+            ) : (
+              <div className="muted pad">Loading universe…</div>
+            )}
+          </div>
+          {view.right ? (
+            <ContractsPanel contracts={contracts} materials={materials} onHide={() => setView({ ...view, right: false })} />
+          ) : (
+            <button className="rail rail-right" title="Show contracts panel" onClick={() => setView({ ...view, right: true })}>«</button>
+          )}
+        </main>
+      ) : (
+        <main className="tools">
+          {tool === 'supplies' && (
+            <SuppliesView
+              bases={allBases} leaseFlags={leaseFlags} materials={materials}
+              settings={supplySettings} setSettings={setSupplySettings} tick={tick}
+            />
+          )}
+        </main>
+      )}
     </div>
   )
 }

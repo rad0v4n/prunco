@@ -32,7 +32,10 @@ export interface Base {
   finishesCycleMs?: number
   workforceBurn?: Burn
   productionBurn?: Burn
+  workforceRates?: Record<string, number> // units consumed per day
+  productionRates?: Record<string, number>
 }
+export interface Price { ask?: number; avg?: number }
 export interface Snapshot { user: string; lastPull: string; bases: Base[]; ica?: number; currencies?: Record<string, number> }
 
 export interface Profile { user: string; key: string }

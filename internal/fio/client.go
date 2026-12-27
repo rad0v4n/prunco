@@ -64,6 +64,11 @@ func (c *Client) Stations(ctx context.Context) ([]Station, error) {
 	return out, c.get(ctx, "/exchange/station", "", &out)
 }
 
+func (c *Client) ExchangePrices(ctx context.Context) ([]ExchangePrice, error) {
+	var out []ExchangePrice
+	return out, c.get(ctx, "/exchange/all", "", &out)
+}
+
 func (c *Client) Materials(ctx context.Context) ([]Material, error) {
 	var out []Material
 	return out, c.get(ctx, "/material/allmaterials", "", &out)

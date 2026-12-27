@@ -1,4 +1,5 @@
 import type { ViewState } from './bases'
+import type { SupplySettings } from './supplies'
 import type { Alert, Contract } from './types'
 
 export interface Bundle {
@@ -9,11 +10,12 @@ export interface Bundle {
   basesPanel?: Record<string, boolean>
   basesLease?: Record<string, boolean>
   view?: ViewState
+  supplies?: SupplySettings
   contracts: Contract[]
   alerts: Alert[]
 }
 
-export interface Extras { basesPanel: Record<string, boolean>; basesLease: Record<string, boolean>; view: ViewState }
+export interface Extras { basesPanel: Record<string, boolean>; basesLease: Record<string, boolean>; view: ViewState; supplies: SupplySettings }
 
 export function buildBundle(
   profile: { user: string; key: string },
@@ -65,6 +67,8 @@ export function parseBundle(text: string): Bundle {
   if (basesPanel !== undefined && !validFlags(basesPanel)) throw new Error('Invalid left panel section')
   if (basesLease !== undefined && !validFlags(basesLease)) throw new Error('Invalid lease section')
   if (view !== undefined && !(isObj(view) && typeof view.left === 'boolean' && typeof view.right === 'boolean')) throw new Error('Invalid view section')
+  const { supplies } = raw
+  if (supplies !== undefined && !(isObj(supplies) && isNum(supplies.workforceDays) && isNum(supplies.productionDays) && typeof supplies.leases === 'boolean' && (supplies.hideWorkforce === undefined || typeof supplies.hideWorkforce === 'boolean') && (supplies.hideProduction === undefined || typeof supplies.hideProduction === 'boolean') && (supplies.off === undefined || (Array.isArray(supplies.off) && supplies.off.every(isStr))))) throw new Error('Invalid supplies section')
   if (!Array.isArray(contracts) || !contracts.every(validContract)) throw new Error('Invalid contracts section')
   if (!Array.isArray(alerts) || !alerts.every(validAlert)) throw new Error('Invalid alerts section')
   return raw as unknown as Bundle

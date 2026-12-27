@@ -97,3 +97,12 @@ type Station struct {
 	SystemNaturalID string `json:"SystemNaturalId"`
 	ComexCode       string
 }
+
+// ExchangePrice is one material's market summary on one commodity exchange.
+type ExchangePrice struct {
+	MaterialTicker string
+	ExchangeCode   string
+	Ask            *float64
+	Bid            *float64
+	PriceAverage   *float64
+}

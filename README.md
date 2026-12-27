@@ -27,6 +27,7 @@ The map in the centre, the bases panel on the left (burn times, finish times and
 - **Bases panel** (left) with one row per base: days of workforce supplies left, days of production inputs left, when the running orders finish, and the materials they will yield (for example `+452 GRN`). Burn values are red at 3 days or less and yellow at 7 days or less. A red tint and a `!` mean not all production slots are in use. Leases are listed separately from your own bases.
 - **Contracts panel** (right) with all your recurring buy and sell contracts: price, total, weight, volume and when the next one is due. Buy contracts have a red edge and sell contracts a green edge, sorted by next due date.
 - **Alerts**, for example "tell me when I have 2000 or more GRN on Promitor".
+- **Tools mode** with a **Supplies** tool: for every base, the materials needed for a number of days and what they cost on the Hortus CX. See [Tools mode](#tools-mode).
 - **Profiles**, so you can switch between several FIO accounts, each with its own settings.
 - Materials are coloured by their category (for example GRN and CAF are green).
 
@@ -94,6 +95,10 @@ The connection is plain HTTP without a login, so anyone on your network who can 
 
 ## Using the app
 
+### Overview and tools
+
+The boxed button at the far left of the header switches mode. An eye means **overview** (the map, side panels and the buttons below); a hammer means **tools**. Tools mode replaces the map, panels and top bar materials with the tool selected in the header. The profile menu and the FIO indicator stay available in both modes.
+
 ### Header buttons
 
 | Button | What it does |
@@ -106,6 +111,18 @@ The connection is plain HTTP without a login, so anyone on your network who can 
 | **Profile** | switch profiles, edit username and API key, export or import settings |
 
 Menus close when you click outside them or press Esc. Each side panel also has its own hide button, and a small button in the corner of the map brings it back.
+
+### Tools mode
+
+**Supplies** is the only tool for now and opens by default. It fills the whole screen with:
+
+- A compact settings bar with icons: days of **workforce** supplies, days of **production** supplies, a **Leases** toggle (also list the bases you marked as leases in the Bases menu) and the currency. Hover an icon for its meaning.
+- The workforce and production icons are also toggles: click one to hide that part from every card, from the totals and from the copied text.
+- One card per base, in the sections **Own bases** and **Leases**, separated by a divider. Each card has a **Workforce** part on top and a **Production** part below. Every material lists the amount needed over the chosen days (rounded up), the price per unit and the cost; each part and the card header show the cost.
+- Click a material row to switch it off: it is greyed out and left out of every total and of the copied text. Click again to count it. This is remembered per profile.
+- A **Copy** button at the bottom of each card copies the base's table as aligned plain text.
+
+Prices are the cheapest sell offer (ask) on the Hortus CX (IC1) in ICA. A price starting with `~` is the market average because nobody is selling that material. A `+` after a total means some materials have no price, so the real cost is higher. Consumption comes from the orders running now, so a base with idle slots needs more than shown. Stock already in the base is not subtracted.
 
 ### Contracts
 

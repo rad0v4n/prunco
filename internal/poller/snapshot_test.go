@@ -54,6 +54,19 @@ func TestICABalance(t *testing.T) {
 	}
 }
 
+func TestProductionBurnSlotsRunInParallel(t *testing.T) {
+	const day = 24 * 60 * 60 * 1000
+	started, done := int64(1), int64(day)
+	o := func() fio.ProductionOrder {
+		return fio.ProductionOrder{Inputs: []fio.MaterialAmount{{MaterialTicker: "H2O", MaterialAmount: 10}}, StartedEpochMs: &started, CompletionEpochMs: &done, DurationMs: day, Recurring: true}
+	}
+	lines := []fio.ProductionLine{{Capacity: 4, Orders: []fio.ProductionOrder{o(), o(), o(), o()}}}
+	b := lineBurnOf(lines, map[string]float64{"H2O": 80}, 0)
+	if b == nil || b.Ticker != "H2O" || b.Days != 2 {
+		t.Fatalf("want H2O 2 days (4 parallel orders at 10/day), got %+v", b)
+	}
+}
+
 func TestBurnAndLines(t *testing.T) {
 	const day = 24 * 60 * 60 * 1000
 	sites := []fio.Site{{SiteID: "s1", PlanetIdentifier: "VH-331a", PlanetName: "Promitor"}}
@@ -68,7 +81,7 @@ func TestBurnAndLines(t *testing.T) {
 	prod := []fio.ProductionLine{
 		{SiteID: "s1", Capacity: 3, Orders: []fio.ProductionOrder{
 			{Inputs: []fio.MaterialAmount{{MaterialTicker: "H2O", MaterialAmount: 20}}, Outputs: []fio.MaterialAmount{{MaterialTicker: "GRN", MaterialAmount: 452}}, StartedEpochMs: &started, CompletionEpochMs: &c1, DurationMs: day},
-			// queued: counts for consumption but must not move finishesAt
+			// queued: neither consumes nor moves finishesAt until it starts
 			{Inputs: []fio.MaterialAmount{{MaterialTicker: "H2O", MaterialAmount: 20}}, CompletionEpochMs: &c2, DurationMs: day},
 		}},
 		{SiteID: "s1", Orders: []fio.ProductionOrder{{StartedEpochMs: &started, IsHalted: true, CompletionEpochMs: &c2, DurationMs: day}}},
@@ -121,4 +134,9 @@ func TestRecurringCompletionRollsForward(t *testing.T) {
 	if at, _ := completion(o, 1700); at != 1000 {
 		t.Fatalf("non-recurring must stay: %d", at)
 	}
+}
+
+func lineBurnOf(lines []fio.ProductionLine, storage map[string]float64, now int64) *Burn {
+	_, _, _, rates, _ := lineStats(lines, now)
+	return burnDays(rates, storage)
 }

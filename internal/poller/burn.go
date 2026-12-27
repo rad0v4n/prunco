@@ -66,8 +66,8 @@ func burnDays(perDay map[string]float64, storage map[string]float64) *Burn {
 	return out
 }
 
-// workforceBurn returns nil when workforce data is unknown (nil) or the base has no workforce needs.
-func workforceBurn(wf []fio.PlanetWorkforce, siteID, planetID string, storage map[string]float64) *Burn {
+// workforceRates is the workforce consumption per day of every material at one base.
+func workforceRates(wf []fio.PlanetWorkforce, siteID, planetID string) map[string]float64 {
 	perDay := map[string]float64{}
 	for _, p := range wf {
 		if p.SiteID != siteID && p.PlanetNaturalID != planetID {
@@ -79,60 +79,49 @@ func workforceBurn(wf []fio.PlanetWorkforce, siteID, planetID string, storage ma
 			}
 		}
 	}
-	return burnDays(perDay, storage)
+	return perDay
 }
 
 // lineStats looks only at orders that are running now (incoming is what they will produce); queued orders do not extend finishesAt.
-// Production consumption treats each line's orders as one repeating cycle.
-func lineStats(lines []fio.ProductionLine, storage map[string]float64, now int64) (Lines, *int64, *int64, *Burn, map[string]*Incoming) {
+// Order slots run in parallel, so production consumption adds up the running orders' own rates.
+func lineStats(lines []fio.ProductionLine, now int64) (Lines, *int64, *int64, map[string]float64, map[string]*Incoming) {
 	var stats Lines
 	incoming := map[string]*Incoming{}
 	var finish, finishCycle *int64
 	perDay := map[string]float64{}
 	for _, line := range lines {
 		runningHere := 0
-		isRunning := false
-		var cycleMs float64
-		cycleIn := map[string]float64{}
 		for _, o := range line.Orders {
-			if running(o) {
-				isRunning = true
-				runningHere++
-				for _, out := range o.Outputs {
-					in := incoming[out.MaterialTicker]
-					if in == nil {
-						in = &Incoming{}
-						incoming[out.MaterialTicker] = in
-					}
-					in.Amount += out.MaterialAmount
-					if at, ok := completion(o, now); ok && (in.FinishesAt == nil || at > *in.FinishesAt) {
-						in.FinishesAt, in.CycleMs = &at, cycleOf(o)
-					}
+			if !running(o) {
+				continue
+			}
+			runningHere++
+			for _, out := range o.Outputs {
+				in := incoming[out.MaterialTicker]
+				if in == nil {
+					in = &Incoming{}
+					incoming[out.MaterialTicker] = in
 				}
-				if at, ok := completion(o, now); ok && (finish == nil || at > *finish) {
-					finish, finishCycle = &at, cycleOf(o)
+				in.Amount += out.MaterialAmount
+				if at, ok := completion(o, now); ok && (in.FinishesAt == nil || at > *in.FinishesAt) {
+					in.FinishesAt, in.CycleMs = &at, cycleOf(o)
 				}
 			}
+			if at, ok := completion(o, now); ok && (finish == nil || at > *finish) {
+				finish, finishCycle = &at, cycleOf(o)
+			}
+			// Slots run in parallel, so every running order consumes its own inputs once per its own duration.
 			if o.DurationMs > 0 {
-				cycleMs += float64(o.DurationMs)
 				for _, in := range o.Inputs {
-					cycleIn[in.MaterialTicker] += in.MaterialAmount
+					perDay[in.MaterialTicker] += in.MaterialAmount / float64(o.DurationMs) * msPerDay
 				}
 			}
 		}
 		stats.Running += runningHere
 		stats.Total += max(line.Capacity, runningHere)
-		if !isRunning {
-			continue
-		}
-		if cycleMs > 0 {
-			for t, amt := range cycleIn {
-				perDay[t] += amt / cycleMs * msPerDay
-			}
-		}
 	}
 	for t, r := range perDay {
 		perDay[t] = math.Round(r*1e6) / 1e6
 	}
-	return stats, finish, finishCycle, burnDays(perDay, storage), incoming
+	return stats, finish, finishCycle, perDay, incoming
 }

@@ -11,18 +11,20 @@ interface Props {
   setAlerts: (a: Alert[]) => void
   bases: Base[]
   materials: Materials
+  dismissed: string[]
+  onDismiss: (id: string) => void
   onRefresh: () => Promise<void>
 }
 
 const empty = (base: string): Omit<Alert, 'id'> => ({ ticker: '', base, op: 'gt', amount: 0 })
 
-export function AlertsMenu({ alerts, setAlerts, bases, materials, onRefresh }: Props) {
+export function AlertsMenu({ alerts, setAlerts, bases, materials, dismissed, onDismiss, onRefresh }: Props) {
   const [editing, setEditing] = useState<string | null>(null)
   const [form, setForm] = useState(empty(bases[0]?.planetId ?? ''))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const baseName = (id: string) => bases.find((b) => b.planetId === id)?.planetName ?? id
-  const triggered = alerts.filter((a) => isTriggered(a, bases))
+  const triggered = alerts.filter((a) => isTriggered(a, bases) && !dismissed.includes(a.id))
   const remove = (id: string) => setAlerts(alerts.filter((x) => x.id !== id))
 
   const submit = () => {
@@ -46,7 +48,7 @@ export function AlertsMenu({ alerts, setAlerts, bases, materials, onRefresh }: P
           <span>
             <MaterialTag ticker={a.ticker} materials={materials} /> on {baseName(a.base)}: <strong>{currentAmount(a, bases)}</strong> ({OP_LABEL[a.op]} {a.amount})
           </span>
-          <button className="danger" title="Remove" onClick={() => remove(a.id)}><Icon name="trash" /></button>
+          <button title="Close" onClick={() => onDismiss(a.id)}><Icon name="close" /></button>
         </div>
       ))}
       <button

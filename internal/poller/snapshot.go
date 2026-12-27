@@ -28,6 +28,9 @@ type Base struct {
 	FinishesAt      *int64               `json:"finishesAt,omitempty"`     // epoch ms when the running orders are all done
 	WorkforceBurn   *Burn                `json:"workforceBurn,omitempty"`  // days of workforce supplies left
 	ProductionBurn  *Burn                `json:"productionBurn,omitempty"` // days of production inputs left
+	// Consumption per day of each material, used to plan supply purchases.
+	WorkforceRates  map[string]float64 `json:"workforceRates"`
+	ProductionRates map[string]float64 `json:"productionRates"`
 }
 
 type Snapshot struct {
@@ -161,7 +164,8 @@ func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.Prod
 			}
 		}
 
-		lines, finish, finishCycle, prodBurn, incoming := lineStats(siteLines, storage, now.UnixMilli())
+		lines, finish, finishCycle, prodRates, incoming := lineStats(siteLines, now.UnixMilli())
+		wfRates := workforceRates(wf, site.SiteID, id)
 		snap.Bases = append(snap.Bases, Base{
 			SiteID:     site.SiteID,
 			PlanetID:   id,
@@ -177,8 +181,10 @@ func BuildSnapshot(user string, now time.Time, sites []fio.Site, prod []fio.Prod
 			FinishesAt:      finish,
 			FinishesCycleMs: finishCycle,
 			Incoming:        incoming,
-			WorkforceBurn:   workforceBurn(wf, site.SiteID, id, storage),
-			ProductionBurn:  prodBurn,
+			WorkforceBurn:   burnDays(wfRates, storage),
+			ProductionBurn:  burnDays(prodRates, storage),
+			WorkforceRates:  wfRates,
+			ProductionRates: prodRates,
 		})
 	}
 	sort.Slice(snap.Bases, func(i, j int) bool { return snap.Bases[i].PlanetName < snap.Bases[j].PlanetName })

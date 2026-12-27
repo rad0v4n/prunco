@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"prunco/internal/fio"
 	"prunco/internal/poller"
@@ -24,12 +25,60 @@ type Server struct {
 	Static fs.FS // built frontend, may be empty
 	uniMu  sync.Mutex
 	matMu  sync.Mutex
+
+	priceMu  sync.Mutex
+	prices   []fio.ExchangePrice
+	pricesAt time.Time
+}
+
+const pricesTTL = 5 * time.Minute
+
+// Price is what a material costs on an exchange; Ask is the cheapest seller, Avg the fallback when nobody sells.
+type Price struct {
+	Ask *float64 `json:"ask,omitempty"`
+	Avg *float64 `json:"avg,omitempty"`
+}
+
+// PricesFor picks the entries of one exchange, keyed by material ticker.
+func PricesFor(all []fio.ExchangePrice, cx string) map[string]Price {
+	out := map[string]Price{}
+	for _, p := range all {
+		if p.ExchangeCode == cx {
+			out[p.MaterialTicker] = Price{Ask: p.Ask, Avg: p.PriceAverage}
+		}
+	}
+	return out
+}
+
+// exchangePrices serves the exchange table from memory for a few minutes, since it is large and every user shares it.
+func (s *Server) exchangePrices(w http.ResponseWriter, r *http.Request) {
+	cx := strings.ToUpper(r.URL.Query().Get("cx"))
+	if cx == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "cx required"})
+		return
+	}
+	s.priceMu.Lock()
+	defer s.priceMu.Unlock()
+	if s.prices == nil || time.Since(s.pricesAt) > pricesTTL {
+		all, err := s.FIO.ExchangePrices(r.Context())
+		if err != nil {
+			if s.prices == nil {
+				writeErr(w, err)
+				return
+			}
+			log.Printf("prices refresh: %v", err) // keep serving the older table
+		} else {
+			s.prices, s.pricesAt = all, time.Now()
+		}
+	}
+	writeJSON(w, http.StatusOK, PricesFor(s.prices, cx))
 }
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/universe", s.universe)
 	mux.HandleFunc("GET /api/materials", s.materials)
+	mux.HandleFunc("GET /api/prices", s.exchangePrices)
 	mux.HandleFunc("POST /api/sync", s.sync)
 	mux.HandleFunc("GET /api/snapshot", s.snapshot)
 	if s.Static != nil {
