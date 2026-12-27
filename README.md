@@ -122,7 +122,7 @@ Menus close when you click outside them or press Esc. Each side panel also has i
 - Click a material row to switch it off: it is greyed out and left out of every total and of the copied text. Click again to count it. This is remembered per profile.
 - A **Copy** button at the bottom of each card copies the base's table as aligned plain text.
 
-Prices are the cheapest sell offer (ask) on the Hortus CX (IC1) in ICA. A price starting with `~` is the market average because nobody is selling that material. A `+` after a total means some materials have no price, so the real cost is higher. Consumption comes from the orders running now, so a base with idle slots needs more than shown. Stock already in the base is not subtracted.
+Prices are the cheapest sell offer (ask) on the Hortus CX (IC1) in ICA. A price starting with `~` is the market average because nobody is selling that material. A `+` after a total means some materials have no price, so the real cost is higher. "Own bases" and "Leases" each show their combined cost next to the heading. Consumption comes from the orders running now, so a base with idle slots needs more than shown. Stock already in the base is not subtracted.
 
 ### Contracts
 
@@ -148,6 +148,8 @@ The **Map** and **Panel** buttons above the columns switch all bases on or off a
 
 An alert is: material, base name, a comparison (equal to, lower than, higher than) and an amount, checked against the stock in that base. Use **Refresh alerts** at the bottom of the menu to pull from FIO again and re-check. You can add, edit and remove alerts there.
 
+Triggered alerts also appear as red notifications at the top centre of the map. Close one with its × button: it disappears from the notifications, the **Alerts (x)** count and the active list in the menu, but the alert rule stays. Closed alerts come back after **Refresh alerts** or a page reload if they are still true.
+
 ### Profiles
 
 A profile is a username, an API key and all the settings that belong to it: base toggles, view settings, contracts and alerts. The Profile menu lists your profiles; click one to switch, use **New profile** to add one, or the bin icon to delete one.
@@ -163,6 +165,7 @@ You can export the current profile to a file and import it on another device. Th
 ## Known limitations
 
 - Workforce and production fields from FIO (supply use per day, order completion times, recurring orders, number of production slots) were written from memory of the FIO API and not verified against a real account. If burn times, finish times or slot counts look wrong, compare them with the game.
+- Production burn adds up every running order separately, since a building's slots run in parallel. Queued orders are not counted.
 - Burn times are gross: they divide your stock by consumption and do not subtract what the base produces.
 - The ICA balance and currency list come from FIO's liquid assets data and should be compared with the game.
 - Finish times only consider the orders that are running now, not the queue behind them.
