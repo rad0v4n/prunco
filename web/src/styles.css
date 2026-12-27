@@ -239,3 +239,5 @@ main.tools { overflow: auto; }
 .part-toggle { display: inline-flex; padding: 5px 8px; color: var(--muted); }
 .part-toggle.on { color: #fff; border-color: var(--accent); }
 .supply-divider { width: 100%; margin: 14px 0 2px; border: 0; border-top: 1px solid var(--line-strong); }
+.supplies h2.section { display: flex; align-items: baseline; gap: 14px; }
+.supplies h2.section b { font-size: 13px; letter-spacing: 0; text-transform: none; }

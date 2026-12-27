@@ -105,16 +105,24 @@ export function SuppliesView({ bases, leaseFlags, materials, settings, setSettin
   const sorted = [...bases].sort((a, b) => a.planetName.localeCompare(b.planetName))
   const own = sorted.filter((b) => !isLease(leaseFlags, b.planetId))
   const leased = sorted.filter((b) => isLease(leaseFlags, b.planetId))
-  const section = (title: string, list: Base[]) => (
+  const section = (title: string, list: Base[]) => {
+    const sums = list.map((b) => baseSupplies(b, settings, prices))
+    const total = sums.reduce((n, x) => n + x.total, 0)
+    const unpriced = sums.some((x) => x.unpriced > 0)
+    return (
     <>
-      <h2 className="section">{title}</h2>
+      <h2 className="section">
+        <span>{title}</span>
+        <b title={unpriced ? 'Some materials have no price on this CX' : undefined}>{fmt(total)} {SUPPLY_CURRENCY}{unpriced && ' +'}</b>
+      </h2>
       {list.length === 0 ? <p className="muted">None.</p> : (
         <div className="supply-grid">
           {list.map((b) => <BaseTable key={b.planetId} base={b} settings={settings} setSettings={setSettings} prices={prices} materials={materials} />)}
         </div>
       )}
     </>
-  )
+    )
+  }
 
   return (
     <div className="supplies">
