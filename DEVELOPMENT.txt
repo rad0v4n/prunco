@@ -1,32 +1,47 @@
 Prunco - DEVELOPMENT NOTES
 ==================================
 
-Local web app for Prosperous Universe, built on FIO (https://rest.fnar.net).
-Go backend + React/Vite/TypeScript frontend, served at http://localhost:8080 and reachable from other devices on the network (the startup log prints the LAN URL; use `-addr 127.0.0.1:8080` to restrict it to this machine). The connection is plain HTTP and browser storage is per device, so use profile export/import to copy settings to another device.
+Static web app for Prosperous Universe, built on FIO (https://rest.fnar.net).
+React/Vite/TypeScript only, hosted on GitHub Pages at https://rad0v4n.github.io/prunco/ (Vite base '/prunco/').
+There is no backend: the browser calls FIO directly (FIO sends access-control-allow-origin: * and allows the
+Authorization header). Browser storage is per device, so use profile export/import to copy settings.
 
 RUN / BUILD
 -----------
-  make web     build frontend into web/dist (embedded into the Go binary)
-  make build   frontend + Go binary
-  make run     build and run the server
-  make test    go test + vitest
-Dev mode: run the Go server, then `cd web && npm run dev` (Vite proxies /api to :8080).
-Frontend only: cd web && npm run build && npm test
+  cd web && npm install
+  npm run dev       dev server at http://localhost:5173/prunco/
+  npm test          vitest
+  npm run build     tsc --noEmit + vite build into web/dist (adds a CSP meta tag: connect-src self + rest.fnar.net)
+  node scripts/build-static-data.mjs   refresh web/public/data/*.json from FIO by hand
+Preview the build: cd web && npx vite preview  (serves under /prunco/).
 Notes:
-- `vite build` deletes web/dist/.gitkeep; web/embed.go (//go:embed all:dist) needs dist to exist.
-- NixOS: for curl against FIO use `export SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt`.
-- Go 1.24+ (module `prunco`), Node 24.
+- NixOS: for curl/node against FIO use `export SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt`.
+- Node 24.
+
+DEPLOY
+------
+.github/workflows/deploy.yml        on push to main (and manually): npm ci, test, build, deploy web/dist to Pages.
+.github/workflows/refresh-data.yml  weekly (and manually): runs scripts/build-static-data.mjs, commits web/public/data
+                                    as github-actions[bot] only when it changed, then starts deploy.yml with
+                                    `gh workflow run` (pushes made with GITHUB_TOKEN do not trigger other workflows).
+Repo setting: Settings -> Pages -> Source = GitHub Actions. Assets must be referenced through the base path
+(%BASE_URL% in index.html, import.meta.env.BASE_URL in code).
 
 LAYOUT
 ------
-main.go                     server entry, flags, embeds web/dist
-internal/fio/               FIO HTTP client + types
-internal/store/store.go     JSON file store (data/store.json, gitignored)
-internal/poller/            snapshot building (BuildSnapshot) + 10-min poller
-internal/api/api.go         HTTP handlers (+ universe CX markers, /api/prices cache)
+scripts/build-static-data.mjs  FIO -> web/public/data/materials.json (ticker -> {name, category, weight, volume}) and
+                            universe.json (systems with planets, connections, cx marker); stable ordering, no dependencies
+web/public/data/            the generated static data (committed)
+web/src/fio/                browser-side FIO code
+  types.ts                  FIO response shapes
+  client.ts                 fioGet (401/403 -> UnauthorizedError, 204 -> empty), per-endpoint helpers
+  burn.ts                   completion roll-forward, lineStats (parallel slots), workforceRates, burnDays
+  snapshot.ts               buildSnapshot, currencyBalances, icaBalance, systemOf, BaseHistory
+  sync.ts                   syncNow: pulls FIO, updates history, stores snapshot + history in localStorage
+  prices.ts                 getPrices(cx) from /exchange/all with a 5 min memory cache
 web/src/
   App.tsx                   top-level state, header, menus, import/export wiring
-  api.ts, types.ts          backend client and shared types
+  api.ts, types.ts          static data loaders + re-exports of the fio/ functions, shared types
   useLocalStorage.ts        persisted state hook
   schedule.ts               contract scheduling (nextDue, sorting, formatDue) + test
   supplies.ts               Supplies tool: baseSupplies (rows, totals), formatSupplies (copy text), settings + test
@@ -38,7 +53,6 @@ web/src/
   colors.ts                 material category -> {bg, fg}
   styles.css                all styling
 web/public/                 prunco.png logo plus favicon-32.png and apple-touch-icon.png derived from it
-                            (Vite copies them into dist, which is embedded in the Go binary)
   components/
     UniverseMap.tsx         SVG map: pan/zoom, labels, arrows, planet view
     Contracts.tsx           right panel (ContractsPanel) + ContractsMenu form (fields paired in rows)
@@ -48,34 +62,32 @@ web/public/                 prunco.png logo plus favicon-32.png and apple-touch-
     Inputs.tsx              NumberInput, MaterialPicker, LocationPicker, Select
     MaterialTag.tsx, Icon.tsx
 
-BACKEND API
------------
-GET  /api/universe    systems + planets (cached)
-GET  /api/materials   ticker -> {name, category, weight, volume}; fetched once, cached in store
-POST /api/sync        headers X-FIO-User, X-FIO-Key; pulls now, registers user for polling
-GET  /api/prices?cx=IC1  ticker -> {ask, avg} for one exchange (FIO /exchange/all, memory cache 5 min)
-GET  /api/snapshot    header X-FIO-User; bases, outputs, inputs, storage, lastPull
-- API keys are kept in memory only (never logged or written to disk); poller runs every 10 min.
-- FIO endpoints: public /systemstars, /material/allmaterials, /planet/allplanets;
-  authed (Authorization: <apikey>) /sites/{user}, /production/{user}, /storage/{user}.
-  The swagger has no response schemas; parsing is based on known formats and was only
-  tested with a mock server and a real-FIO universe check (698 systems, 4576 planets).
+FIO DATA
+--------
+- Static (build-static-data.mjs): public /material/allmaterials, /systemstars, /planet/allplanets, /exchange/station.
+- Live in the browser: /sites/{user}, /production/{user}, /storage/{user}, /workforce/{user}, /rain/userliquid/{user}
+  (authed: Authorization: <apikey>) and public /exchange/all. The liquid and workforce calls are optional; a failure
+  there does not break the sync. The app pulls on load, every 10 min while open and on click of the FIO indicator;
+  the cached snapshot (prun.p.<id>.snapshot) is shown first.
+- The swagger has no response schemas; parsing is based on known formats and was only tested with mocks.
 - Planet -> system: natural id minus trailing lowercase letters (VH-331a -> VH-331).
   System Name may differ from NaturalId (VH-331 = "Hortus", planet VH-331a = "Promitor").
-- BuildSnapshot: base outputs = outputs of started, non-halted orders; if none, falls back
-  to the last output from stored history ("what was made so far"). Inputs come from all
+- buildSnapshot: base outputs = outputs of started, non-halted orders; if none, falls back
+  to the last output from the stored history ("what was made so far"). Inputs come from all
   orders. Storage counts only STORE blocks whose AddressableId equals the site id.
+- History (prun.p.<id>.history): planet id -> {outputs, inputs (ticker -> last seen), lastOutput}. Lives only in the
+  browser and is part of the profile export.
 
 FRONTEND BEHAVIOUR
 ------------------
 Profiles (web/src/profiles.ts): prun.profiles = [{id,user,key}], prun.activeProfile = id. Each profile's
 settings live under prun.p.<id>.<name>, name = basesEnabled (map + top bar), basesPanel (left panel),
-basesLease (manual lease flag), view ({left,right} panel visibility), contracts, alerts, mode (overview|tools), tool (supplies), supplies ({workforceDays,productionDays,leases}). App renders
+basesLease (manual lease flag), view ({left,right} panel visibility), contracts, alerts, mode (overview|tools), tool (supplies), supplies ({workforceDays,productionDays,leases}), history, snapshot (SCOPED in profiles.ts; delete-profile clears all of them). App renders
 <Workspace key={activeId}> so switching remounts and reloads that profile's data. ensureProfiles()
 migrates the old unscoped keys (prun.profile, prun.contracts, ...) into the first profile at startup.
-The backend is already per FIO user, so switching only changes the headers sent.
-Tools mode: SuppliesView (components/SuppliesView.tsx, logic in supplies.ts). Needs = per-day rates the backend
-adds to every base (workforceRates, productionRates) x days, rounded up. Prices come from GET /api/prices?cx=IC1
+Switching profiles remounts the workspace, which loads that profile's cached snapshot and syncs with its key.
+Tools mode: SuppliesView (components/SuppliesView.tsx, logic in supplies.ts). Needs = per-day rates the snapshot
+adds to every base (workforceRates, productionRates) x days, rounded up. Prices come from getPrices('IC1')
 (FIO /exchange/all, cached in memory 5 min); Hortus CX = IC1, ask price, fallback to the average.
 Production rates add up the RUNNING orders only (slots run in parallel; each order consumes inputs/duration).
 Defaults: map on, panel on, lease off. Helpers live in web/src/bases.ts.
@@ -86,23 +98,23 @@ incoming materials (+N TICKER, outputs of the RUNNING orders, Base.incoming), fi
 name means running orders < production slots (sum of line Capacity). Finish = latest completion of the
 RUNNING orders (queue ignored), red when before the next local midnight. Burn is days until the
 limiting material runs out (gross consumption; tooltip shows the material).
-Backend: internal/poller/burn.go, from FIO /workforce/{user} and /production/{user}.
+Code: web/src/fio/burn.ts, from FIO /workforce/{user} and /production/{user}.
 UNVERIFIED against a real account: workforce field names (UnitsPerInterval assumed per day), order
 fields CompletionEpochMs/DurationMs/Recurring and line Capacity. Compare numbers with the game.
 Base.workforceRates / productionRates = units per day per material (production = sum over RUNNING orders,
-slots are parallel); burn days are computed from them in snapshot.go.
+slots are parallel); burn days are computed from them in snapshot.ts.
 Snapshot Base.lines = {running orders, total slots}.
 
 Panels: both side panels float over the map (absolute, 10px from top and sides, max-height
 100% - 20px, own scrollbar). Each has a hide button; when hidden a small floating button in the
 top corner restores it. State is prun.view, also toggled from the View menu.
-Systems with a CX (FIO /exchange/station, stored as System.cx; cache upgraded via Universe.Version) are drawn as rounded squares.
+Systems with a CX (FIO /exchange/station, stored as System.cx in universe.json) are drawn as rounded squares.
 The map's context menu is disabled; only the left button drags.
 Planet view shows for the system nearest the cursor (within 45px) once zoomed in past HOVER_SCALE; view updates are batched per frame.
 Initial map zoom fits all visible systems (owned/enabled bases + contract destinations).
 
-Profile export/import (JSON, version 1, current profile only) covers profile, toggled bases, panel/lease flags, view, supplies settings, contracts, alerts
-(panel/lease/view/supplies are optional so older files import);
+Profile export/import (JSON, version 1, current profile only) covers profile, toggled bases, panel/lease flags, view, supplies settings, history, contracts, alerts
+(panel/lease/view/supplies/history are optional so older files import);
 FIO key only exported if the checkbox is ticked; import keeps the existing key if absent.
 
 Header: far left mode button (eye = overview, hammer = tools; tools hides map, panels, material totals and the overview menus);

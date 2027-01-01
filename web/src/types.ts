@@ -16,6 +16,8 @@ export interface Material { ticker: string; name: string; category: string; weig
 export type Materials = Record<string, Material>
 
 export interface Burn { days: number; ticker: string }
+export interface Incoming { amount: number; finishesAt?: number; cycleMs?: number }
+export interface Lines { total: number; running: number }
 export interface Base {
   siteId: string
   planetId: string
@@ -26,8 +28,8 @@ export interface Base {
   making: boolean
   produced: string[]
   storage: Record<string, number>
-  lines: { total: number; running: number }
-  incoming?: Record<string, { amount: number; finishesAt?: number; cycleMs?: number }>
+  lines: Lines
+  incoming?: Record<string, Incoming>
   finishesAt?: number
   finishesCycleMs?: number
   workforceBurn?: Burn

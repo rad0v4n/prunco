@@ -7,7 +7,7 @@
 
 Prunco is a local companion app for the game [Prosperous Universe](https://prosperousuniverse.com/). It reads your data from the community [FIO](https://fio.fnar.net/) API and shows it on a map of the universe, together with your bases, supplies, production, contracts and alerts.
 
-It runs on your own computer. A small Go server fetches and caches the FIO data, and you use the app in a web browser.
+It is a static web page hosted on GitHub Pages at **https://rad0v4n.github.io/prunco/**. Everything runs in your browser: it talks to FIO directly and keeps your key, profiles and settings in your own browser storage. There is no server that sees them.
 
 ## Screenshot
 
@@ -31,45 +31,17 @@ The map in the centre, the bases panel on the left (burn times, finish times and
 - **Profiles**, so you can switch between several FIO accounts, each with its own settings.
 - Materials are coloured by their category (for example GRN and CAF are green).
 
-## Requirements
-
-You need these installed:
-
-| Tool | Version | Used for |
-| --- | --- | --- |
-| [Go](https://go.dev/dl/) | 1.24 or newer | the backend |
-| [Node.js](https://nodejs.org/) with npm | a current LTS | building the web interface |
-| `make` | any | optional, for the shortcut commands |
-
-You also need a Prosperous Universe account and a **FIO API key** (see below).
-
 ## Getting your FIO credentials
 
 1. Sign in at [fio.fnar.net](https://fio.fnar.net/) with your game account.
 2. Create or copy your **API key** from the FIO settings page.
 3. Note your Prosperous Universe **username**.
 
-The key gives read access to your game data, so treat it like a password.
+The key gives read access to your game data, so treat it like a password. It is sent only to `https://rest.fnar.net` (FIO) over HTTPS and stored in your browser.
 
-## Run it
+## Use it
 
-```
-git clone https://github.com/rad0v4n/prunco.git
-cd prunco
-make run
-```
-
-`make run` installs the web dependencies, builds the web interface into the Go program, builds the `prunco` binary and starts it. The first run takes a minute because of the downloads.
-
-Without `make`:
-
-```
-cd web && npm install && npm run build && cd ..
-go build -o prunco .
-./prunco
-```
-
-Then open **http://localhost:8080** in your browser. The start-up log also prints addresses such as `http://192.168.x.x:8080`.
+Open **https://rad0v4n.github.io/prunco/**. Nothing needs to be installed.
 
 ### First use
 
@@ -77,21 +49,6 @@ Then open **http://localhost:8080** in your browser. The start-up log also print
 2. Wait a few seconds. The indicator at the top right changes from `FIO: never` to `FIO: just now`, and your bases appear on the map and in the left panel.
 3. Open **Bases** to choose which bases show on the map, in the left panel and which are leases.
 4. Open **Contracts** and **Alerts** to add your own.
-
-### Options
-
-```
-./prunco -addr 127.0.0.1:8080 -data data/store.json -poll 10m
-```
-
-| Flag | Default | Meaning |
-| --- | --- | --- |
-| `-addr` | `0.0.0.0:8080` | address to listen on. `0.0.0.0` makes the app reachable from other devices on your network. Use `127.0.0.1:8080` to allow only this computer. |
-| `-data` | `data/store.json` | file where the backend keeps its cache |
-| `-fio` | `https://rest.fnar.net` | FIO base URL |
-| `-poll` | `10m` | how often the backend pulls fresh data from FIO |
-
-The connection is plain HTTP without a login, so anyone on your network who can reach the port can use the app. Run it on a trusted network or restrict it with `-addr 127.0.0.1:8080`.
 
 ## Using the app
 
@@ -156,11 +113,11 @@ A profile is a username, an API key and all the settings that belong to it: base
 
 You can export the current profile to a file and import it on another device. The API key is only included in the file if you tick the checkbox.
 
-## Where your data is stored
+## Where data lives
 
-- **In your browser (localStorage):** profiles, API keys, base toggles, contracts, alerts and view settings. This is per browser and per device. Use export and import to move settings.
-- **On the computer running Prunco (`data/store.json`):** material weights and volumes, the universe cache and which materials each base made so far. This file does not contain your API key.
-- **In the backend's memory:** the API key of the profile in use, sent from your browser with each request. It is not written to disk.
+- **In this repository (static, shared):** material names, categories, weight and volume, and the universe (systems, planets, exchanges) in `web/public/data/`. A scheduled GitHub Action refreshes these files from FIO every week and redeploys the site. Material colours are in `web/src/colors.ts`.
+- **In your browser (localStorage, private to you):** profiles, API keys, base toggles, contracts, alerts, view and supplies settings, what each base has made so far, and the last FIO snapshot. This is per browser and per device; use export and import to move settings. Clearing site data deletes them.
+- **Fetched live from FIO:** your bases, production, storage, workforce, balances and Hortus CX prices. The site pulls when it opens, every 10 minutes while open, and when you click the FIO indicator.
 
 ## Known limitations
 
@@ -169,14 +126,21 @@ You can export the current profile to a file and import it on another device. Th
 - Burn times are gross: they divide your stock by consumption and do not subtract what the base produces.
 - The ICA balance and currency list come from FIO's liquid assets data and should be compared with the game.
 - Finish times only consider the orders that are running now, not the queue behind them.
+- Base history (what each base has made so far) is kept in your browser, so it starts empty on a new browser or after clearing site data. Export your profile to keep it.
 - The interface was not tested on every browser or screen size.
 
 ## Development
 
+Needs [Node.js](https://nodejs.org/) (24 or newer).
+
 ```
-go run .                      # backend on :8080
-cd web && npm run dev         # frontend with hot reload, proxies /api to the backend
-make test                     # Go tests and web tests
+cd web
+npm install
+npm run dev       # dev server at http://localhost:5173/prunco/
+npm test          # unit tests
+npm run build     # type-check and build into web/dist
 ```
+
+Refresh the committed game data by hand with `node scripts/build-static-data.mjs`.
 
 More details about the code layout, data flow and design decisions are in [`DEVELOPMENT.txt`](DEVELOPMENT.txt).

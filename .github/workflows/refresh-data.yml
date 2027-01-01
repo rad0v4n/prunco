@@ -1,0 +1,36 @@
+name: Refresh game data
+
+# Material and universe data come from the public FIO API and are committed to the repo.
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/build-static-data.mjs
+      - name: Commit and deploy when the data changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- web/public/data; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/public/data
+          git commit -m "Refresh game data"
+          git push
+          # Pushes made with GITHUB_TOKEN do not start other workflows, so deploy explicitly.
+          gh workflow run deploy.yml

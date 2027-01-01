@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getMaterials, getSnapshot, getUniverse, syncNow } from './api'
+import { getMaterials, getUniverse, loadHistory, loadSnapshot, syncNow } from './api'
 import { OP_LABEL, currentAmount, isTriggered, outputTotals } from './alerts'
 import { AlertsMenu } from './components/AlertsMenu'
 import { ContractsMenu, ContractsPanel } from './components/Contracts'
@@ -17,6 +17,8 @@ import { DEFAULT_VIEW, flagOn, isLease, type Flags, type ViewState } from './bas
 import { buildLocations } from './locations'
 import type { Alert, Contract, Materials, Profile, Snapshot, Universe } from './types'
 import { useLocalStorage } from './useLocalStorage'
+
+const SYNC_EVERY_MS = 10 * 60 * 1000
 
 type MenuName = 'contracts' | 'bases' | 'view' | 'alerts' | 'profile'
 
@@ -75,7 +77,7 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
   const [supplySettings, setSupplySettings] = useLocalStorage<SupplySettings>(scopedKey(id, 'supplies'), DEFAULT_SUPPLIES)
   const [universe, setUniverse] = useState<Universe | null>(null)
   const [materials, setMaterials] = useState<Materials>({})
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(() => loadSnapshot(localStorage, id))
   const [open, setOpen] = useState<MenuName | null>(null)
   const [error, setError] = useState('')
   const [tick, setTick] = useState(Date.now())
@@ -98,12 +100,12 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
 
   useEffect(() => { void sync() }, [sync])
 
-  // The backend polls FIO itself; the frontend just reads its cache.
+  // FIO is pulled straight from the browser while the page is open.
   useEffect(() => {
     if (!hasProfile) return
-    const id = setInterval(() => getSnapshot(profile).then(setSnapshot).catch(() => {}), 30_000)
-    return () => clearInterval(id)
-  }, [profile, hasProfile])
+    const timer = setInterval(() => void sync(), SYNC_EVERY_MS)
+    return () => clearInterval(timer)
+  }, [sync, hasProfile])
   useEffect(() => {
     const id = setInterval(() => setTick(Date.now()), 30_000)
     return () => clearInterval(id)
@@ -136,7 +138,7 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
   }, [open])
 
   const exportProfile = (includeKey: boolean) => {
-    const bundle = buildBundle(profile, enabled, contracts, alerts, includeKey, { basesPanel: panelFlags, basesLease: leaseFlags, view, supplies: supplySettings })
+    const bundle = buildBundle(profile, enabled, contracts, alerts, includeKey, { basesPanel: panelFlags, basesLease: leaseFlags, view, supplies: supplySettings, history: loadHistory(localStorage, id) })
     const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }))
     const a = document.createElement('a')
     a.href = url
@@ -151,6 +153,7 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
     setLeaseFlags(b.basesLease ?? {})
     setView(b.view ?? DEFAULT_VIEW)
     setSupplySettings(b.supplies ?? DEFAULT_SUPPLIES)
+    if (b.history) localStorage.setItem(scopedKey(id, 'history'), JSON.stringify(b.history))
     setContracts(b.contracts)
     setAlerts(b.alerts)
     setProfile({ user: b.profile.user, key: b.profile.key ?? profile.key })

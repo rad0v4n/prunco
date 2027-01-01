@@ -1,3 +1,4 @@
+import type { History } from './fio/snapshot'
 import type { ViewState } from './bases'
 import type { SupplySettings } from './supplies'
 import type { Alert, Contract } from './types'
@@ -11,11 +12,12 @@ export interface Bundle {
   basesLease?: Record<string, boolean>
   view?: ViewState
   supplies?: SupplySettings
+  history?: History // what each base has produced so far
   contracts: Contract[]
   alerts: Alert[]
 }
 
-export interface Extras { basesPanel: Record<string, boolean>; basesLease: Record<string, boolean>; view: ViewState; supplies: SupplySettings }
+export interface Extras { basesPanel: Record<string, boolean>; basesLease: Record<string, boolean>; view: ViewState; supplies: SupplySettings; history?: History }
 
 export function buildBundle(
   profile: { user: string; key: string },
@@ -67,6 +69,8 @@ export function parseBundle(text: string): Bundle {
   if (basesPanel !== undefined && !validFlags(basesPanel)) throw new Error('Invalid left panel section')
   if (basesLease !== undefined && !validFlags(basesLease)) throw new Error('Invalid lease section')
   if (view !== undefined && !(isObj(view) && typeof view.left === 'boolean' && typeof view.right === 'boolean')) throw new Error('Invalid view section')
+  const { history } = raw
+  if (history !== undefined && !(isObj(history) && Object.values(history).every((h) => isObj(h) && isObj(h.outputs) && isObj(h.inputs) && isStr(h.lastOutput)))) throw new Error('Invalid history section')
   const { supplies } = raw
   if (supplies !== undefined && !(isObj(supplies) && isNum(supplies.workforceDays) && isNum(supplies.productionDays) && typeof supplies.leases === 'boolean' && (supplies.hideWorkforce === undefined || typeof supplies.hideWorkforce === 'boolean') && (supplies.hideProduction === undefined || typeof supplies.hideProduction === 'boolean') && (supplies.off === undefined || (Array.isArray(supplies.off) && supplies.off.every(isStr))))) throw new Error('Invalid supplies section')
   if (!Array.isArray(contracts) || !contracts.every(validContract)) throw new Error('Invalid contracts section')

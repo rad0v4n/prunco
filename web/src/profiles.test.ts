@@ -28,6 +28,11 @@ describe('profiles', () => {
     ensureProfiles(s, () => 'p2')
     expect(s.m.get(ACTIVE_KEY)).toBe('"p1"')
   })
+  it('removes the cached snapshot and history with the profile', () => {
+    const s = fake({ [scopedKey('a', 'history')]: '{}', [scopedKey('a', 'snapshot')]: '{}' })
+    removeProfileData(s, 'a')
+    expect(s.m.size).toBe(0)
+  })
   it('removes only the data of the given profile', () => {
     const s = fake({ [scopedKey('a', 'alerts')]: '[]', [scopedKey('b', 'alerts')]: '[]' })
     removeProfileData(s, 'a')
