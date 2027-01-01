@@ -255,3 +255,8 @@ main.tools { overflow: auto; }
 .currency-switch:hover { border-color: #566073; color: #fff; }
 .total-item.pick { cursor: pointer; }
 .total-item.pick.off:not(:hover) { opacity: 0.35; }
+.menu-body h3.with-action { display: flex; justify-content: space-between; align-items: flex-end; }
+.menu-body h3.with-action button { padding: 2px 8px; font-size: 11px; text-transform: none; letter-spacing: normal; }
+.muted.tight { margin: 0; }
+.menu-alerts .menu-body { gap: 6px; }
+.alert-hit { padding: 4px 8px; }

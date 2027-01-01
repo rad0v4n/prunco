@@ -41,8 +41,18 @@ export function AlertsMenu({ alerts, setAlerts, bases, materials, dismissed, onD
 
   return (
     <div className="menu-body">
-      <h3>Active alerts ({triggered.length})</h3>
-      {triggered.length === 0 && <p className="muted">Nothing to report.</p>}
+      <h3 className="with-action">
+        <span>Active alerts ({triggered.length})</span>
+        <button
+         
+          disabled={busy}
+          title="Refresh alerts: pull the latest data from FIO and check all alerts again"
+          onClick={async () => { setBusy(true); try { await onRefresh() } finally { setBusy(false) } }}
+        >
+          <Icon name="refresh" /> {busy ? 'Refreshing…' : 'Refresh'}
+        </button>
+      </h3>
+      {triggered.length === 0 && <p className="muted tight">Nothing to report.</p>}
       {triggered.map((a) => (
         <div key={a.id} className="row alert-hit">
           <span>
@@ -51,16 +61,9 @@ export function AlertsMenu({ alerts, setAlerts, bases, materials, dismissed, onD
           <button title="Close" onClick={() => onDismiss(a.id)}><Icon name="close" /></button>
         </div>
       ))}
-      <button
-        disabled={busy}
-        title="Pull the latest data from FIO and check all alerts again"
-        onClick={async () => { setBusy(true); try { await onRefresh() } finally { setBusy(false) } }}
-      >
-        <Icon name="refresh" /> {busy ? 'Refreshing…' : 'Refresh alerts'}
-      </button>
 
       <h3>Alert rules</h3>
-      {alerts.length === 0 && <p className="muted">No rules yet.</p>}
+      {alerts.length === 0 && <p className="muted tight">No rules yet.</p>}
       {alerts.map((a) => (
         <div key={a.id} className="row">
           <span>
@@ -75,17 +78,21 @@ export function AlertsMenu({ alerts, setAlerts, bases, materials, dismissed, onD
 
       <h3>{editing ? 'Edit alert' : 'Add alert'}</h3>
       <div className="form">
-        <div className="field">Base
-          <Select value={form.base} onChange={(v) => setForm({ ...form, base: v })} options={bases.map((b) => ({ value: b.planetId, label: b.planetName }))} />
+        <div className="pair">
+          <div className="field">Base
+            <Select value={form.base} onChange={(v) => setForm({ ...form, base: v })} options={bases.map((b) => ({ value: b.planetId, label: b.planetName }))} />
+          </div>
+          <div className="field">Material
+            <MaterialPicker value={form.ticker} onChange={(v) => setForm({ ...form, ticker: v })} materials={materials} />
+          </div>
         </div>
-        <div className="field">Material
-          <MaterialPicker value={form.ticker} onChange={(v) => setForm({ ...form, ticker: v })} materials={materials} />
-        </div>
-        <div className="field">Condition
-          <Select value={form.op} onChange={(v) => setForm({ ...form, op: v })} options={(Object.keys(OP_LABEL) as AlertOp[]).map((o) => ({ value: o, label: OP_LABEL[o] }))} />
-        </div>
-        <div className="field">Amount
-          <NumberInput value={form.amount} onChange={(v) => setForm({ ...form, amount: v })} />
+        <div className="pair">
+          <div className="field">Condition
+            <Select value={form.op} onChange={(v) => setForm({ ...form, op: v })} options={(Object.keys(OP_LABEL) as AlertOp[]).map((o) => ({ value: o, label: OP_LABEL[o] }))} />
+          </div>
+          <div className="field">Amount
+            <NumberInput value={form.amount} onChange={(v) => setForm({ ...form, amount: v })} />
+          </div>
         </div>
         {error && <div className="error">{error}</div>}
         <div className="actions">
