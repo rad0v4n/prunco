@@ -253,3 +253,5 @@ main.tools { overflow: auto; }
 .onboarding p { margin: 0; font-size: 13px; }
 .currency-switch { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 .currency-switch:hover { border-color: #566073; color: #fff; }
+.total-item.pick { cursor: pointer; }
+.total-item.pick.off:not(:hover) { opacity: 0.35; }

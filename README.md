@@ -16,7 +16,7 @@ Live at **https://rad0v4n.github.io/prunco/**. It is a static page: everything r
 ## Features
 
 - **Universe map** based on the [Taiyi universe map](https://universemap.taiyibureau.de/). Systems without your bases are greyed out; systems with bases show what they produce. Green arrows link a base's output to the base that uses it, blue arrows link a contract's start to its destination. Zoom in on a system to see its planets.
-- **Top bar** with your balance (click to switch currency) and the stock of what your bases produce. Hover a material for incoming amounts; the map then only keeps that material's arrows lit.
+- **Top bar** with your balance (click to switch currency) and the stock of what your bases produce. Hover a material for incoming amounts. Click materials to show only those on the map (arrows and labels); click them off again to show everything.
 - **Bases panel** with burn times, finish times and incoming materials. Leases are listed separately.
 - **Contracts panel** with recurring buy (red) and sell (green) contracts, split into **Active** and **Done**.
 - **Alerts** such as "tell me when I have 2000 or more GRN on Promitor".

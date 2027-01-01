@@ -8,7 +8,7 @@ interface Props {
   bases: Base[] // only bases toggled on
   contracts: Contract[]
   materials: Materials
-  highlight?: string | null // material hovered in the top bar: only its arrows stay lit
+  focus?: ReadonlySet<string> | null // materials picked in the top bar: only their arrows and labels stay lit
 }
 
 interface View { scale: number; cx: number; cy: number }
@@ -29,7 +29,7 @@ const fitView = (pts: [number, number][], w: number, h: number, pad: number, cap
   return { scale, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }
 }
 
-function Chips({ x, y, tickers, materials }: { x: number; y: number; tickers: string[]; materials: Materials }) {
+function Chips({ x, y, tickers, materials, focus }: { x: number; y: number; tickers: string[]; materials: Materials; focus?: ReadonlySet<string> | null }) {
   let cx = x
   return (
     <g>
@@ -37,7 +37,7 @@ function Chips({ x, y, tickers, materials }: { x: number; y: number; tickers: st
         const w = t.length * CHAR_W + 8
         const { bg, fg } = categoryColor(materials[t]?.category)
         const el = (
-          <g key={t} transform={`translate(${cx},${y - 9})`}>
+          <g key={t} transform={`translate(${cx},${y - 9})`} opacity={focus && !focus.has(t) ? 0.2 : 1}>
             <rect width={w} height={18} fill={bg} stroke={fg} strokeWidth={1} />
             <text x={4} y={14} fill={fg} fontSize={13} fontFamily="monospace">{t}</text>
           </g>
@@ -64,7 +64,7 @@ function Arrow({ a, b, color, id, dim }: { a: [number, number]; b: [number, numb
   )
 }
 
-export function UniverseMap({ universe, bases, contracts, materials, highlight }: Props) {
+export function UniverseMap({ universe, bases, contracts, materials, focus }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [view, setView] = useState<View | null>(null)
@@ -210,13 +210,13 @@ export function UniverseMap({ universe, bases, contracts, materials, highlight }
       if (a === b || shared.length === 0) continue
       const pa = point(a.planetId)
       const pb = point(b.planetId)
-      if (pa && pb) greenArrows.push({ key: `${a.planetId}>${b.planetId}`, a: pa, b: pb, dim: !!highlight && !shared.includes(highlight) })
+      if (pa && pb) greenArrows.push({ key: `${a.planetId}>${b.planetId}`, a: pa, b: pb, dim: !!focus && !shared.some((t) => focus.has(t)) })
     }
   }
   const blueArrows = contracts.flatMap((c) => {
     const pa = c.from && point(c.from)
     const pb = c.to && point(c.to)
-    return pa && pb ? [{ key: c.id, a: pa, b: pb, dim: !!highlight && c.ticker !== highlight }] : []
+    return pa && pb ? [{ key: c.id, a: pa, b: pb, dim: !!focus && !focus.has(c.ticker) }] : []
   })
 
   const lanes: string[] = []
@@ -289,7 +289,7 @@ export function UniverseMap({ universe, bases, contracts, materials, highlight }
                 <text x={x + 9} y={y + 5} fontSize={13} fill={color} opacity={owned || dest ? 1 : 0.5} fontFamily="monospace">{s.name}</text>
               )}
               {owned && !isExpanded && (
-                <Chips x={x + 9 + s.name.length * CHAR_W + 8} y={y} tickers={outputs} materials={materials} />
+                <Chips x={x + 9 + s.name.length * CHAR_W + 8} y={y} tickers={outputs} materials={materials} focus={focus} />
               )}
               {isExpanded && (
                 <g>
@@ -308,7 +308,7 @@ export function UniverseMap({ universe, bases, contracts, materials, highlight }
                         <text x={px + 9} y={py + 5} fontSize={12} fill={pc} opacity={lit ? 1 : 0.55} fontFamily="monospace">
                           {p.name}
                         </text>
-                        {base && <Chips x={px + 9 + p.name.length * 7.3 + 8} y={py} tickers={base.outputs} materials={materials} />}
+                        {base && <Chips x={px + 9 + p.name.length * 7.3 + 8} y={py} tickers={base.outputs} materials={materials} focus={focus} />}
                       </g>
                     )
                   })}

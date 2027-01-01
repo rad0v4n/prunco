@@ -35,7 +35,8 @@ export function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpda
   const { snapshot, error: fioError, sync } = useSnapshot(profile)
   const now = useClock()
   const [open, setOpen] = useState<MenuName | null>(null)
-  const [highlight, setHighlight] = useState<string | null>(null)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  const [hovered, setHovered] = useState<string | null>(null)
   const [dismissed, setDismissed] = useState<string[]>([])
 
   const allBases = useMemo(() => snapshot?.bases ?? [], [snapshot])
@@ -44,6 +45,13 @@ export function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpda
   const panelBases = useMemo(() => allBases.filter((b) => flagOn(s.panelFlags, b.planetId)), [allBases, s.panelFlags])
   const totals = useMemo(() => outputTotals(activeBases), [activeBases])
   const hits = s.alerts.filter((a) => isTriggered(a, allBases) && !dismissed.includes(a.id))
+  // Nothing picked means every material is shown; picking one hides the rest, and unpicking the last brings them all back.
+  const pick = (ticker: string) => setPicked((p) => {
+    const next = new Set(p)
+    if (!next.delete(ticker)) next.add(ticker)
+    return next
+  })
+  const focus = useMemo(() => (picked.size > 0 || hovered ? new Set([...picked, ...(hovered ? [hovered] : [])]) : null), [picked, hovered])
   const dismiss = (id: string) => setDismissed((d) => [...d, id])
 
   const overview = s.mode === 'overview'
@@ -93,7 +101,7 @@ export function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpda
         profileName={profile.user}
         pulled={ago(snapshot?.lastPull, now)}
         onSync={() => void sync()}
-        totals={<TopTotals snapshot={snapshot} currency={s.currency} setCurrency={s.setCurrency} totals={overview ? totals : null} materials={materials} onHighlight={setHighlight} />}
+        totals={<TopTotals snapshot={snapshot} currency={s.currency} setCurrency={s.setCurrency} totals={overview ? totals : null} materials={materials} picked={picked} onPick={pick} onHover={setHovered} />}
         menu={open && menus[open]}
       />
       {error && <div className="banner">{error}</div>}
@@ -111,7 +119,7 @@ export function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpda
           <div className="center">
             <Toasts hits={hits} bases={allBases} materials={materials} onDismiss={dismiss} />
             {universe ? (
-              <UniverseMap universe={universe} bases={activeBases} contracts={s.contracts} materials={materials} highlight={highlight} />
+              <UniverseMap universe={universe} bases={activeBases} contracts={s.contracts} materials={materials} focus={focus} />
             ) : (
               <div className="muted pad">Loading universe…</div>
             )}
