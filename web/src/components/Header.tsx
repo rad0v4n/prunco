@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useDismiss } from '../hooks/useDismiss'
 import { Icon } from './Icon'
 
@@ -22,6 +22,18 @@ interface Props {
 export function Header({ overview, open, setOpen, onToggleMode, tool, onTool, alertCount, profileName, pulled, onSync, totals, menu }: Props) {
   const ref = useRef<HTMLElement>(null)
   useDismiss(ref, open !== null, () => setOpen(null))
+  const menuRef = useRef<HTMLDivElement>(null)
+  // Centre the menu under its button, shifted only as far as needed to stay inside the window.
+  useLayoutEffect(() => {
+    const header = ref.current
+    const menuEl = menuRef.current
+    const button = open && header?.querySelector<HTMLElement>(`.btn-${open}`)
+    if (!header || !menuEl || !button) return
+    const h = header.getBoundingClientRect()
+    const b = button.getBoundingClientRect()
+    const left = b.left + b.width / 2 - h.left - menuEl.offsetWidth / 2
+    menuEl.style.left = `${Math.max(0, Math.min(left, h.width - menuEl.offsetWidth))}px`
+  }, [open, overview])
   const btn = (m: MenuName, label: string, extra = '') => (
     <button className={`btn-${m} ${open === m ? 'active' : ''} ${extra}`} onClick={() => setOpen(open === m ? null : m)}>
       <Icon name={m} /> {label}
@@ -57,7 +69,7 @@ export function Header({ overview, open, setOpen, onToggleMode, tool, onTool, al
         </button>
         {btn('profile', profileName || 'Profile')}
       </div>
-      {open && (overview || open === 'profile') && <div className={`menu menu-${open}`}>{menu}</div>}
+      {open && (overview || open === 'profile') && <div ref={menuRef} className={`menu menu-${open}`}>{menu}</div>}
     </header>
   )
 }
