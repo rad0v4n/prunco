@@ -1,10 +1,19 @@
 import type { Base, Price } from './types'
 
-export const SUPPLY_CX = 'IC1' // Hortus Station
-export const SUPPLY_CURRENCY = 'ICA'
+// Each currency is priced on its own commodity exchange.
+export const SUPPLY_EXCHANGES: Record<string, { cx: string; station: string }> = {
+  ICA: { cx: 'IC1', station: 'Hortus' },
+  NCC: { cx: 'NC1', station: 'Moria' },
+  CIS: { cx: 'CI1', station: 'Benten' },
+  AIC: { cx: 'AI1', station: 'Antares' },
+}
+export const SUPPLY_CURRENCIES = Object.keys(SUPPLY_EXCHANGES)
+export const DEFAULT_SUPPLY_CURRENCY = 'ICA'
+export const supplyCurrency = (s: Pick<SupplySettings, 'currency'>) => (s.currency && s.currency in SUPPLY_EXCHANGES ? s.currency : DEFAULT_SUPPLY_CURRENCY)
+export const nextSupplyCurrency = (current: string) => SUPPLY_CURRENCIES[(SUPPLY_CURRENCIES.indexOf(current) + 1) % SUPPLY_CURRENCIES.length]
 
 // off lists the rows switched off by clicking them, as supplyKey values.
-export interface SupplySettings { workforceDays: number; productionDays: number; leases: boolean; off?: string[]; hideWorkforce?: boolean; hideProduction?: boolean }
+export interface SupplySettings { workforceDays: number; productionDays: number; leases: boolean; off?: string[]; hideWorkforce?: boolean; hideProduction?: boolean; currency?: string }
 export const DEFAULT_SUPPLIES: SupplySettings = { workforceDays: 7, productionDays: 7, leases: false }
 
 export type Part = 'workforce' | 'production'
@@ -55,23 +64,24 @@ const priceText = (r: SupplyRow) =>
 
 // Plain-text table with shared column widths for pasting into chat or a document (rows switched off are left out).
 export function formatSupplies(name: string, s: SupplySettings, sup: BaseSupplies): string {
+  const currency = supplyCurrency(s)
   const parts = [
     ...(s.hideWorkforce ? [] : [{ title: `WORKFORCE - ${s.workforceDays} days`, rows: sup.workforce.filter((r) => !r.off) }]),
     ...(s.hideProduction ? [] : [{ title: `PRODUCTION - ${s.productionDays} days`, rows: sup.production.filter((r) => !r.off) }]),
   ]
   const cells = parts.flatMap((p) => p.rows).map((r) => [r.ticker, num(r.amount), priceText(r), r.cost === undefined ? '-' : num(r.cost)])
-  const head = ['Material', 'Amount', 'Price', `Cost (${SUPPLY_CURRENCY})`]
+  const head = ['Material', 'Amount', 'Price', `Cost (${currency})`]
   const widths = head.map((h, i) => Math.max(h.length, ...cells.map((c) => c[i].length)))
   const line = (c: string[]) => c.map((v, i) => (i === 0 ? v.padEnd(widths[i]) : v.padStart(widths[i]))).join('  ')
   const width = line(head).length
   const rule = '-'.repeat(width)
-  const out = [`${name} - supplies, Hortus CX`, rule]
+  const out = [`${name} - supplies, ${SUPPLY_EXCHANGES[currency].station} CX`, rule]
   for (const p of parts) {
     out.push(p.title, line(head), rule)
     if (p.rows.length === 0) out.push('(nothing)')
     for (const r of p.rows) out.push(line([r.ticker, num(r.amount), priceText(r), r.cost === undefined ? '-' : num(r.cost)]))
-    out.push(rule, `Subtotal: ${num(totalCost(p.rows))} ${SUPPLY_CURRENCY}`.padStart(width), '')
+    out.push(rule, `Subtotal: ${num(totalCost(p.rows))} ${currency}`.padStart(width), '')
   }
-  out.push(`TOTAL: ${num(sup.total)} ${SUPPLY_CURRENCY}${sup.unpriced > 0 ? ' (+ unpriced materials)' : ''}`)
+  out.push(`TOTAL: ${num(sup.total)} ${currency}${sup.unpriced > 0 ? ' (+ unpriced materials)' : ''}`)
   return out.join('\n')
 }

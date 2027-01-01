@@ -72,7 +72,7 @@ export function parseBundle(text: string): Bundle {
   const { history } = raw
   if (history !== undefined && !(isObj(history) && Object.values(history).every((h) => isObj(h) && isObj(h.outputs) && isObj(h.inputs) && isStr(h.lastOutput)))) throw new Error('Invalid history section')
   const { supplies } = raw
-  if (supplies !== undefined && !(isObj(supplies) && isNum(supplies.workforceDays) && isNum(supplies.productionDays) && typeof supplies.leases === 'boolean' && (supplies.hideWorkforce === undefined || typeof supplies.hideWorkforce === 'boolean') && (supplies.hideProduction === undefined || typeof supplies.hideProduction === 'boolean') && (supplies.off === undefined || (Array.isArray(supplies.off) && supplies.off.every(isStr))))) throw new Error('Invalid supplies section')
+  if (supplies !== undefined && !(isObj(supplies) && isNum(supplies.workforceDays) && isNum(supplies.productionDays) && typeof supplies.leases === 'boolean' && (supplies.hideWorkforce === undefined || typeof supplies.hideWorkforce === 'boolean') && (supplies.hideProduction === undefined || typeof supplies.hideProduction === 'boolean') && (supplies.currency === undefined || isStr(supplies.currency)) && (supplies.off === undefined || (Array.isArray(supplies.off) && supplies.off.every(isStr))))) throw new Error('Invalid supplies section')
   if (!Array.isArray(contracts) || !contracts.every(validContract)) throw new Error('Invalid contracts section')
   if (!Array.isArray(alerts) || !alerts.every(validAlert)) throw new Error('Invalid alerts section')
   return raw as unknown as Bundle

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getPrices } from '../api'
 import { isLease, type Flags } from '../bases'
-import { SUPPLY_CURRENCY, SUPPLY_CX, baseSupplies, formatSupplies, supplyKey, totalCost, type Part, type SupplyRow, type SupplySettings } from '../supplies'
+import { SUPPLY_EXCHANGES, baseSupplies, nextSupplyCurrency, supplyCurrency, formatSupplies, supplyKey, totalCost, type Part, type SupplyRow, type SupplySettings } from '../supplies'
 import type { Base, Materials, Price } from '../types'
 import { Icon, type IconName } from './Icon'
 import { NumberInput } from './Inputs'
@@ -75,7 +75,7 @@ function BaseTable({ base, settings, setSettings, prices, materials }: { base: B
       <div className="supply-head">
         <h3>{base.planetName}</h3>
         <span className="supply-total" title={sup.unpriced ? `${sup.unpriced} material(s) have no price on this CX` : undefined}>
-          {fmt(sup.total)} {SUPPLY_CURRENCY}{sup.unpriced > 0 && ' +'}
+          {fmt(sup.total)} {supplyCurrency(settings)}{sup.unpriced > 0 && ' +'}
         </span>
       </div>
       {!settings.hideWorkforce && <PartTable icon="profile" title={`Workforce, ${settings.workforceDays} d`} rows={sup.workforce} materials={materials} onToggle={toggle('workforce')} />}
@@ -98,9 +98,15 @@ function BaseTable({ base, settings, setSettings, prices, materials }: { base: B
 export function SuppliesView({ bases, leaseFlags, materials, settings, setSettings, tick }: Props) {
   const [prices, setPrices] = useState<Record<string, Price>>({})
   const [error, setError] = useState('')
+  const currency = supplyCurrency(settings)
+  const { cx, station } = SUPPLY_EXCHANGES[currency]
   useEffect(() => {
-    getPrices(SUPPLY_CX).then((p) => { setPrices(p); setError('') }).catch((e) => setError(`Prices unavailable: ${e.message}`))
-  }, [tick])
+    let current = true
+    getPrices(cx)
+      .then((p) => { if (current) { setPrices(p); setError('') } })
+      .catch((e) => current && setError(`Prices unavailable: ${e.message}`))
+    return () => { current = false }
+  }, [cx, tick])
 
   const sorted = [...bases].sort((a, b) => a.planetName.localeCompare(b.planetName))
   const own = sorted.filter((b) => !isLease(leaseFlags, b.planetId))
@@ -113,7 +119,7 @@ export function SuppliesView({ bases, leaseFlags, materials, settings, setSettin
     <>
       <h2 className="section">
         <span>{title}</span>
-        <b title={unpriced ? 'Some materials have no price on this CX' : undefined}>{fmt(total)} {SUPPLY_CURRENCY}{unpriced && ' +'}</b>
+        <b title={unpriced ? 'Some materials have no price on this CX' : undefined}>{fmt(total)} {currency}{unpriced && ' +'}</b>
       </h2>
       {list.length === 0 ? <p className="muted">None.</p> : (
         <div className="supply-grid">
@@ -147,7 +153,10 @@ export function SuppliesView({ bases, leaseFlags, materials, settings, setSettin
           <input type="checkbox" checked={settings.leases} onChange={(e) => setSettings({ ...settings, leases: e.target.checked })} />
           Leases
         </label>
-        <span className="muted" title={`Cheapest ask on the Hortus CX (${SUPPLY_CX})`}><Icon name="coin" size={14} /> {SUPPLY_CURRENCY}</span>
+        <button
+          className="currency-switch" title={`Cheapest ask on the ${station} CX (${cx}). Click to switch currency`}
+          onClick={() => setSettings({ ...settings, currency: nextSupplyCurrency(currency) })}
+        ><Icon name="coin" size={14} /> {currency}</button>
       </div>
       {error && <p className="low">{error}</p>}
       {bases.length === 0 && <p className="muted">No bases loaded. Add your FIO key in Profile.</p>}

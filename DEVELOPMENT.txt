@@ -89,7 +89,7 @@ FRONTEND BEHAVIOUR
 ------------------
 Profiles (web/src/profiles.ts): prun.profiles = [{id,user,key}], prun.activeProfile = id. Each profile's
 settings live under prun.p.<id>.<name>, name = basesEnabled (map + top bar), basesPanel (left panel),
-basesLease (manual lease flag), view ({left,right} panel visibility), contracts, alerts, mode (overview|tools), tool (supplies), supplies ({workforceDays,productionDays,leases}), currency (shown top-bar currency, default ICA), history, snapshot (SCOPED in profiles.ts; delete-profile clears all of them). App renders
+basesLease (manual lease flag), view ({left,right} panel visibility), contracts, alerts, mode (overview|tools), tool (supplies), supplies ({workforceDays,productionDays,leases,currency}; currency -> exchange in supplies.ts SUPPLY_EXCHANGES), currency (shown top-bar currency, default ICA), history, snapshot (SCOPED in profiles.ts; delete-profile clears all of them). App renders
 <Workspace key={activeId}> so switching remounts and reloads that profile's data. ensureProfiles()
 migrates the old unscoped keys (prun.profile, prun.contracts, ...) into the first profile at startup.
 Switching profiles remounts the workspace, which loads that profile's cached snapshot and syncs with its key.

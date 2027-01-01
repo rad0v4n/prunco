@@ -251,3 +251,5 @@ main.tools { overflow: auto; }
 .onboarding { height: 100%; display: flex; align-items: center; justify-content: center; background: var(--bg); }
 .onboarding form { width: 360px; background: var(--panel); border: 1px solid var(--line-strong); padding: 20px; }
 .onboarding p { margin: 0; font-size: 13px; }
+.currency-switch { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.currency-switch:hover { border-color: #566073; color: #fff; }

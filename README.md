@@ -29,7 +29,7 @@ The map in the centre, the bases panel on the left (burn times, finish times and
 - **Bases panel** (left) with one row per base: days of workforce supplies left, days of production inputs left, when the running orders finish, and the materials they will yield (for example `+452 GRN`). Burn values are red at 3 days or less and yellow at 7 days or less. A red tint and a `!` mean not all production slots are in use. Leases are listed separately from your own bases.
 - **Contracts panel** (right) with all your recurring buy and sell contracts: price, total, weight, volume and when the next one is due. Buy contracts have a red edge and sell contracts a green edge, sorted by next due date. The panel is split into **Active** and **Done**; use the check button on a card to mark it done for the current period.
 - **Alerts**, for example "tell me when I have 2000 or more GRN on Promitor".
-- **Tools mode** with a **Supplies** tool: for every base, the materials needed for a number of days and what they cost on the Hortus CX. See [Tools mode](#tools-mode).
+- **Tools mode** with a **Supplies** tool: for every base, the materials needed for a number of days and what they cost on the exchange of the chosen currency. See [Tools mode](#tools-mode).
 - **Profiles**, so you can switch between several FIO accounts, each with its own settings.
 - Materials are coloured by their category (for example GRN and CAF are green).
 
@@ -81,7 +81,7 @@ Menus close when you click outside them or press Esc. Each side panel also has i
 - Click a material row to switch it off: it is greyed out and left out of every total and of the copied text. Click again to count it. This is remembered per profile.
 - A **Copy** button at the bottom of each card copies the base's table as aligned plain text.
 
-Prices are the cheapest sell offer (ask) on the Hortus CX (IC1) in ICA. A price starting with `~` is the market average because nobody is selling that material. A `+` after a total means some materials have no price, so the real cost is higher. "Own bases" and "Leases" each show their combined cost next to the heading. Consumption comes from the orders running now, so a base with idle slots needs more than shown. Stock already in the base is not subtracted.
+Prices are the cheapest sell offer (ask) on the exchange of the chosen currency. Click the currency button in the settings bar to switch between ICA (Hortus, IC1, the default), NCC (Moria, NC1), CIS (Benten, CI1) and AIC (Antares, AI1); the choice is remembered per profile. A price starting with `~` is the market average because nobody is selling that material. A `+` after a total means some materials have no price, so the real cost is higher. "Own bases" and "Leases" each show their combined cost next to the heading. Consumption comes from the orders running now, so a base with idle slots needs more than shown. Stock already in the base is not subtracted.
 
 ### Contracts
 
@@ -120,7 +120,7 @@ You can export the current profile to a file and import it on another device. Th
 
 - **In this repository (static, shared):** material names, categories, weight and volume, and the universe (systems, planets, exchanges) in `web/public/data/`. A scheduled GitHub Action refreshes these files from FIO every week and redeploys the site. Material colours are in `web/src/colors.ts`.
 - **In your browser (localStorage, private to you):** profiles, API keys, base toggles, contracts, alerts, view and supplies settings, what each base has made so far, and the last FIO snapshot. This is per browser and per device; use export and import to move settings. Clearing site data deletes them.
-- **Fetched live from FIO:** your bases, production, storage, workforce, balances and Hortus CX prices. The site pulls when it opens, every 10 minutes while open, and when you click the FIO indicator.
+- **Fetched live from FIO:** your bases, production, storage, workforce, balances and commodity exchange prices. The site pulls when it opens, every 10 minutes while open, and when you click the FIO indicator.
 
 ## Known limitations
 

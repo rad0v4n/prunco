@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baseSupplies, formatSupplies, supplyKey, DEFAULT_SUPPLIES } from './supplies'
+import { baseSupplies, formatSupplies, nextSupplyCurrency, supplyCurrency, supplyKey, DEFAULT_SUPPLIES } from './supplies'
 import type { Base } from './types'
 
 const base = { planetId: 'P', workforceRates: { RAT: 10, H2O: 2.5 }, productionRates: { H2O: 20 } } as unknown as Base
@@ -71,5 +71,14 @@ describe('formatSupplies', () => {
       '',
       'TOTAL: 6,300 ICA',
     ].join('\n'))
+  })
+})
+
+describe('supply currency', () => {
+  it('names the exchange of the chosen currency and falls back to ICA', () => {
+    const cfg = { ...DEFAULT_SUPPLIES, currency: 'NCC' }
+    expect(formatSupplies('X', cfg, baseSupplies(base, cfg, {}))).toContain('Moria CX')
+    expect(supplyCurrency({ currency: 'XXX' })).toBe('ICA')
+    expect(nextSupplyCurrency('AIC')).toBe('ICA')
   })
 })
