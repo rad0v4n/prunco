@@ -93,8 +93,8 @@ input[type='checkbox']:checked::after {
 .picker { position: relative; }
 .picker input { width: 100%; }
 .picker ul {
-  position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin: 2px 0 0; padding: 0; list-style: none;
-  max-height: 240px; overflow-y: auto; background: var(--raised); border: 1px solid #4a5262;
+  position: fixed; z-index: 50; margin: 0; padding: 0; list-style: none;
+  overflow-y: auto; background: var(--raised); border: 1px solid #4a5262;
 }
 .picker li { padding: 5px 10px; cursor: pointer; color: var(--text); text-transform: none; letter-spacing: normal; font-weight: 400; font-size: 13px; }
 .picker li:hover { background: #20242e; }
