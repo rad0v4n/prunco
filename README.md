@@ -13,6 +13,8 @@ It is a static web page hosted on GitHub Pages at **https://rad0v4n.github.io/pr
 
 ![Prunco showing the universe map, bases panel, contracts panel and top bar](docs/screenshot.png)
 
+![Supplies tool with workforce and production needs per base](docs/supplies.png)
+
 The map in the centre, the bases panel on the left (burn times, finish times and incoming materials), the contracts panel on the right and the ICA balance and material stock in the top bar.
 
 ## What it does
