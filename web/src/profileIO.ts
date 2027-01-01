@@ -46,7 +46,7 @@ const optStr = (v: unknown) => v === undefined || isStr(v)
 function validContract(c: unknown) {
   return (
     isObj(c) && isStr(c.id) && (c.side === 'buy' || c.side === 'sell') && isNum(c.amount) && isStr(c.ticker) &&
-    isNum(c.price) && isNum(c.every) && isNum(c.delay) && isStr(c.startDate) && optStr(c.from) && optStr(c.to)
+    isNum(c.price) && isNum(c.every) && isNum(c.delay) && isStr(c.startDate) && optStr(c.from) && optStr(c.to) && optStr(c.who) && (c.doneFor === undefined || isNum(c.doneFor))
   )
 }
 

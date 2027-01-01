@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { buildLocations, resolveLoc, type Loc } from '../locations'
+import { resolveLoc, type Loc } from '../locations'
 import { resolveMaterial } from '../materials'
-import { daysUntilNext, formatDue, sortContracts, toDayNumber } from '../schedule'
+import { daysUntilNext, formatDue, periodStart, splitContracts, toDayNumber } from '../schedule'
 import type { Contract, Materials } from '../types'
 import { Icon } from './Icon'
 import { LocationPicker, MaterialPicker, NumberInput, Select } from './Inputs'
@@ -11,34 +11,49 @@ export function fmt(n: number) {
   return n.toLocaleString(undefined, { maximumFractionDigits: 2 })
 }
 
-export function ContractsPanel({ contracts, materials, onHide }: { contracts: Contract[]; materials: Materials; onHide: () => void }) {
+function ContractCard({ c, materials, today, done, onToggle }: { c: Contract; materials: Materials; today: number; done: boolean; onToggle: () => void }) {
+  const m = materials[c.ticker]
+  return (
+    <div className={`contract ${c.side} ${done ? 'done' : ''}`}>
+      <div className="row">
+        <span className="side"><Icon name={c.side} /> {c.side.toUpperCase()}</span>
+        <span className="what">{fmt(c.amount)} × <MaterialTag ticker={c.ticker} materials={materials} /></span>
+        <button className={`check ${done ? 'on' : ''}`} title={done ? 'Done for this period (click to undo)' : 'Mark as done for this period'} onClick={onToggle}>
+          <Icon name="check" size={14} />
+        </button>
+      </div>
+      <div className="total"><Icon name="coin" size={22} /> {fmt(c.price * c.amount)}<small>total</small></div>
+      <div className="unit">{fmt(c.price)} per unit</div>
+      <div className="row meta">
+        <span title="Weight"><Icon name="weight" /> {m ? `${fmt(m.weight * c.amount)} t` : '? t'}</span>
+        <span title="Volume"><Icon name="volume" /> {m ? `${fmt(m.volume * c.amount)} m³` : '? m³'}</span>
+      </div>
+      <div className="row meta">
+        <span title="Schedule"><Icon name="clock" /> every {c.every}d</span>
+        <span className="due">{done ? 'next ' : ''}{formatDue(daysUntilNext(c, today))}</span>
+      </div>
+      {c.who && <div className="meta"><Icon name="profile" /> {c.who}</div>}
+      {(c.from || c.to) && <div className="meta"><Icon name="route" /> {c.from || '?'} → {c.to || '?'}</div>}
+    </div>
+  )
+}
+
+export function ContractsPanel({ contracts, setContracts, materials, onHide }: { contracts: Contract[]; setContracts: (c: Contract[]) => void; materials: Materials; onHide: () => void }) {
   const today = toDayNumber(new Date())
+  const { active, done } = splitContracts(contracts, today)
+  // Checking stores the current period; it lapses by itself when the next period starts.
+  const toggle = (c: Contract) => setContracts(contracts.map((x) => (x.id === c.id ? { ...x, doneFor: done.includes(c) ? undefined : periodStart(c, today) } : x)))
+  const list = (items: Contract[], isDone: boolean) =>
+    items.map((c) => <ContractCard key={c.id} c={c} materials={materials} today={today} done={isDone} onToggle={() => toggle(c)} />)
   return (
     <aside className="panel">
       <h2><Icon name="contracts" size={15} /> Contracts<button className="collapse" title="Hide panel" onClick={onHide}>»</button></h2>
       {contracts.length === 0 && <p className="muted">No contracts yet.</p>}
-      {sortContracts(contracts, today).map((c) => {
-        const m = materials[c.ticker]
-        return (
-          <div key={c.id} className={`contract ${c.side}`}>
-            <div className="row">
-              <span className="side"><Icon name={c.side} /> {c.side.toUpperCase()}</span>
-              <span className="what">{fmt(c.amount)} × <MaterialTag ticker={c.ticker} materials={materials} /></span>
-            </div>
-            <div className="total"><Icon name="coin" size={22} /> {fmt(c.price * c.amount)}<small>total</small></div>
-            <div className="unit">{fmt(c.price)} per unit</div>
-            <div className="row meta">
-              <span title="Weight"><Icon name="weight" /> {m ? `${fmt(m.weight * c.amount)} t` : '? t'}</span>
-              <span title="Volume"><Icon name="volume" /> {m ? `${fmt(m.volume * c.amount)} m³` : '? m³'}</span>
-            </div>
-            <div className="row meta">
-              <span title="Schedule"><Icon name="clock" /> every {c.every}d</span>
-              <span className="due">{formatDue(daysUntilNext(c, today))}</span>
-            </div>
-            {(c.from || c.to) && <div className="meta"><Icon name="route" /> {c.from || '?'} → {c.to || '?'}</div>}
-          </div>
-        )
-      })}
+      {contracts.length > 0 && <h2 className="section">Active ({active.length})</h2>}
+      {contracts.length > 0 && active.length === 0 && <p className="muted">Everything is done for now.</p>}
+      {list(active, false)}
+      {done.length > 0 && <h2 className="section">Done ({done.length})</h2>}
+      {list(done, true)}
     </aside>
   )
 }
@@ -56,9 +71,10 @@ export function ContractsMenu(props: {
   const [form, setForm] = useState(blank())
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [who, setWho] = useState('')
   const [error, setError] = useState('')
 
-  const reset = () => { setEditing(null); setForm(blank()); setFrom(''); setTo(''); setError('') }
+  const reset = () => { setEditing(null); setForm(blank()); setFrom(''); setTo(''); setWho(''); setError('') }
 
   const submit = () => {
     const ticker = resolveMaterial(form.ticker, materials)
@@ -69,7 +85,7 @@ export function ContractsMenu(props: {
     if (from.trim() && !f) return setError('Unknown start location')
     if (to.trim() && !t) return setError('Unknown destination')
     // Saving re-anchors the schedule to today, so the delay counts from now.
-    const next = { ...form, ticker, from: f, to: t, startDate: new Date().toISOString().slice(0, 10) }
+    const next = { ...form, ticker, from: f, to: t, who: who.trim() || undefined, doneFor: undefined, startDate: new Date().toISOString().slice(0, 10) }
     if (editing) {
       setContracts(contracts.map((c) => (c.id === editing ? { ...c, ...next } : c)))
     } else {
@@ -84,12 +100,12 @@ export function ContractsMenu(props: {
     <div className="menu-body">
       {contracts.map((c) => (
         <div key={c.id} className={`row contract-item ${c.side}`}>
-          <span><Icon name={c.side} /> {c.side} {c.amount} × <MaterialTag ticker={c.ticker} materials={materials} /> @ {c.price}</span>
+          <span><Icon name={c.side} /> {c.side} {c.amount} × <MaterialTag ticker={c.ticker} materials={materials} /> @ {c.price}{c.who ? ` · ${c.who}` : ''}</span>
           <span className="actions">
             <button title="Edit" onClick={() => {
               setEditing(c.id)
               setForm({ side: c.side, amount: c.amount, ticker: c.ticker, price: c.price, every: c.every, delay: c.delay })
-              setFrom(c.from ?? ''); setTo(c.to ?? ''); setError('')
+              setFrom(c.from ?? ''); setTo(c.to ?? ''); setWho(c.who ?? ''); setError('')
             }}><Icon name="edit" /></button>
             <button className="danger" title="Remove" onClick={() => setContracts(contracts.filter((x) => x.id !== c.id))}><Icon name="trash" /></button>
           </span>
@@ -117,6 +133,9 @@ export function ContractsMenu(props: {
           <div className="field">Start (optional)<LocationPicker value={from} onChange={setFrom} locs={locs} /></div>
           <div className="field">Destination (optional)<LocationPicker value={to} onChange={setTo} locs={locs} /></div>
         </div>
+        <div className="field">Contract with (optional)
+          <input type="text" value={who} placeholder="Who is it for?" onChange={(e) => setWho(e.target.value)} />
+        </div>
         {error && <div className="error">{error}</div>}
         <div className="actions">
           <button className="primary" onClick={submit}><Icon name={editing ? 'edit' : 'plus'} /> {editing ? 'Save' : 'Add'}</button>
@@ -126,5 +145,3 @@ export function ContractsMenu(props: {
     </div>
   )
 }
-
-export { buildLocations }

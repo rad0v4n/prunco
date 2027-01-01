@@ -23,9 +23,9 @@ The map in the centre, the bases panel on the left (burn times, finish times and
   - Green arrows point from a base whose output is an input of another base. Blue arrows point from a contract's start location to its destination. Systems that are only a contract destination are drawn blue.
   - Systems with a commodity exchange (CX) are drawn as rounded squares instead of circles.
   - Zooming in and hovering close to a system switches it to its planets: labels and arrows then move to the individual planets.
-- **Top bar** with your ICA balance and the current stock of every material your enabled bases produce. Hover a material to see the amount now, what the running orders will add, and the amount after they finish. Hover the ICA balance to see all your currencies. The bar also shows when FIO data was last pulled (click it to pull again).
+- **Top bar** with your ICA balance and the current stock of every material your enabled bases produce. Hover a material to see the amount now, what the running orders will add, and the amount after they finish. The balance is followed by a divider. Hover it to see all your currencies, and click it to switch the shown currency between ICA (the default) and the others you hold. The bar also shows when FIO data was last pulled (click it to pull again).
 - **Bases panel** (left) with one row per base: days of workforce supplies left, days of production inputs left, when the running orders finish, and the materials they will yield (for example `+452 GRN`). Burn values are red at 3 days or less and yellow at 7 days or less. A red tint and a `!` mean not all production slots are in use. Leases are listed separately from your own bases.
-- **Contracts panel** (right) with all your recurring buy and sell contracts: price, total, weight, volume and when the next one is due. Buy contracts have a red edge and sell contracts a green edge, sorted by next due date.
+- **Contracts panel** (right) with all your recurring buy and sell contracts: price, total, weight, volume and when the next one is due. Buy contracts have a red edge and sell contracts a green edge, sorted by next due date. The panel is split into **Active** and **Done**; use the check button on a card to mark it done for the current period.
 - **Alerts**, for example "tell me when I have 2000 or more GRN on Promitor".
 - **Tools mode** with a **Supplies** tool: for every base, the materials needed for a number of days and what they cost on the Hortus CX. See [Tools mode](#tools-mode).
 - **Profiles**, so you can switch between several FIO accounts, each with its own settings.
@@ -83,11 +83,12 @@ Prices are the cheapest sell offer (ask) on the Hortus CX (IC1) in ICA. A price 
 
 ### Contracts
 
-A contract has: buy or sell, amount, material (must be a valid material), price per unit, a schedule in days, an optional delay and an optional start location and destination.
+A contract has: buy or sell, amount, material (must be a valid material), price per unit, a schedule in days, an optional delay, an optional **contract with** (who it is for) and an optional start location and destination.
 
 - The contract renews automatically every N days (the schedule).
 - The delay says when the schedule starts. A contract every 7 days with a delay of 1 is first due tomorrow and then every 7 days. The delay may be negative.
 - Saving a contract starts its schedule from today.
+- **Done:** click the check button on a contract in the right panel to mark it as done for the current period. For a contract every 7 days that you finished on day 6, it moves to the **Done** list, dimmed and showing when the next one is due, and comes back to **Active** when the next period starts. Click the check again to undo. Editing a contract clears the mark.
 - With a start location and destination set, a blue arrow is drawn on the map between them.
 - Weight and volume are looked up once per material and then cached.
 

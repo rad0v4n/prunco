@@ -51,6 +51,8 @@ export interface Contract {
   every: number // schedule, days
   delay: number // days before the schedule starts
   startDate: string // yyyy-mm-dd the contract was created
+  who?: string // who the contract is with
+  doneFor?: number // start day of the schedule period that was checked off
   from?: string // system or planet natural id
   to?: string
 }

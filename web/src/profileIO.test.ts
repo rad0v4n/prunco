@@ -22,6 +22,11 @@ describe('profile import/export', () => {
     expect(parseBundle(JSON.stringify(old)).view).toBeUndefined()
     expect(() => parseBundle(JSON.stringify({ ...old, view: { left: 1 } }))).toThrow('view')
   })
+  it('accepts contracts with a counterparty and a done mark', () => {
+    const c = { id: '1', side: 'buy' as const, amount: 1, ticker: 'GRN', price: 1, every: 7, delay: 0, startDate: '2026-01-01', who: 'Bob', doneFor: 20000 }
+    expect(parseBundle(JSON.stringify(buildBundle({ user: 'u', key: '' }, {}, [c], [], false))).contracts[0]).toEqual(c)
+    expect(() => parseBundle(JSON.stringify(buildBundle({ user: 'u', key: '' }, {}, [{ ...c, doneFor: 'x' as unknown as number }], [], false)))).toThrow('contracts')
+  })
   it('rejects malformed files', () => {
     expect(() => parseBundle('nope')).toThrow()
     expect(() => parseBundle(JSON.stringify({ version: 1, profile: { user: 'u' }, basesEnabled: {}, contracts: [{ id: 1 }], alerts: [] }))).toThrow('contracts')

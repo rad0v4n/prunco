@@ -1,26 +1,5 @@
 // Shapes of the FIO REST API (https://doc.fnar.net) responses that Prunco reads.
 
-export interface SystemStar {
-  SystemId: string
-  Name: string
-  NaturalId: string
-  Type: string
-  PositionX: number
-  PositionY: number
-  PositionZ: number
-  Connections?: { ConnectingId: string }[]
-}
-
-export interface FioMaterial {
-  Ticker: string
-  Name: string
-  CategoryName: string
-  Weight: number
-  Volume: number
-}
-
-export interface PlanetListItem { PlanetNaturalId: string; PlanetName: string }
-
 export interface Site { SiteId: string; PlanetId?: string; PlanetIdentifier: string; PlanetName: string }
 
 export interface MaterialAmount { MaterialTicker: string; MaterialAmount: number }

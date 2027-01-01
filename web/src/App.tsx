@@ -14,6 +14,7 @@ import { UniverseMap } from './components/UniverseMap'
 import { buildBundle, parseBundle } from './profileIO'
 import { ACTIVE_KEY, ensureProfiles, newProfile, PROFILES_KEY, removeProfileData, scopedKey, type ProfileEntry } from './profiles'
 import { DEFAULT_VIEW, flagOn, isLease, type Flags, type ViewState } from './bases'
+import { MAIN_CURRENCY, balanceOf, currencyList, nextCurrency } from './currency'
 import { buildLocations } from './locations'
 import type { Alert, Contract, Materials, Profile, Snapshot, Universe } from './types'
 import { useLocalStorage } from './useLocalStorage'
@@ -75,6 +76,7 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
   const [mode, setMode] = useLocalStorage<Mode>(scopedKey(id, 'mode'), 'overview')
   const [tool, setTool] = useLocalStorage<Tool>(scopedKey(id, 'tool'), 'supplies')
   const [supplySettings, setSupplySettings] = useLocalStorage<SupplySettings>(scopedKey(id, 'supplies'), DEFAULT_SUPPLIES)
+  const [currency, setCurrency] = useLocalStorage<string>(scopedKey(id, 'currency'), MAIN_CURRENCY)
   const [universe, setUniverse] = useState<Universe | null>(null)
   const [materials, setMaterials] = useState<Materials>({})
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => loadSnapshot(localStorage, id))
@@ -117,6 +119,9 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
   const panelBases = useMemo(() => allBases.filter((b) => flagOn(panelFlags, b.planetId)), [allBases, panelFlags])
   const ownedPanel = panelBases.filter((b) => !isLease(leaseFlags, b.planetId))
   const leasedPanel = panelBases.filter((b) => isLease(leaseFlags, b.planetId))
+  const currencies = useMemo(() => currencyList(snapshot), [snapshot])
+  const shownCurrency = currencies.includes(currency) ? currency : MAIN_CURRENCY
+  const balance = snapshot ? balanceOf(snapshot, shownCurrency) : undefined
   const totals = useMemo(() => outputTotals(activeBases), [activeBases])
   const [dismissed, setDismissed] = useState<string[]>([])
   const hits = alerts.filter((a) => isTriggered(a, allBases) && !dismissed.includes(a.id))
@@ -192,16 +197,22 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
           )}
         </div>
         <div className="totals">
-          {snapshot?.ica !== undefined && (
+          {balance !== undefined && (
             <HoverTip
               className="ica"
-              tip={Object.entries(snapshot.currencies ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([c, v]) => (
+              tip={Object.entries(snapshot?.currencies ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([c, v]) => (
                 <Fragment key={c}><span>{c}</span><b>{Math.round(v).toLocaleString()}</b></Fragment>
               ))}
             >
-              <Icon name="coin" size={16} /> {snapshot.ica.toLocaleString(undefined, { maximumFractionDigits: 0 })} ICA
+              <button
+                className="currency" title={currencies.length > 1 ? 'Switch currency' : undefined}
+                onClick={() => setCurrency(nextCurrency(currencies, shownCurrency))}
+              >
+                <Icon name="coin" size={16} /> {balance.toLocaleString(undefined, { maximumFractionDigits: 0 })} {shownCurrency}
+              </button>
             </HoverTip>
           )}
+          {overview && balance !== undefined && totals.length > 0 && <span className="splitter" />}
           {overview && totals.map((t) => (
             <HoverTip
               key={t.ticker}
@@ -254,7 +265,7 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
       </header>
       {error && <div className="banner">{error}</div>}
       {overview ? (
-    <main>
+      <main>
           {view.left ? (
             <BasesPanel bases={ownedPanel} leases={leasedPanel} materials={materials} now={tick} onHide={() => setView({ ...view, left: false })} />
           ) : (
@@ -279,7 +290,7 @@ function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpdate }: W
             )}
           </div>
           {view.right ? (
-            <ContractsPanel contracts={contracts} materials={materials} onHide={() => setView({ ...view, right: false })} />
+            <ContractsPanel contracts={contracts} setContracts={setContracts} materials={materials} onHide={() => setView({ ...view, right: false })} />
           ) : (
             <button className="rail rail-right" title="Show contracts panel" onClick={() => setView({ ...view, right: true })}>«</button>
           )}

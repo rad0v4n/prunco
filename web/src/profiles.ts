@@ -3,7 +3,7 @@ import type { Profile } from './types'
 export interface ProfileEntry extends Profile { id: string }
 
 // Settings that belong to a single profile; everything else is shared by all of them.
-export const SCOPED = ['basesEnabled', 'basesPanel', 'basesLease', 'view', 'contracts', 'alerts', 'mode', 'tool', 'supplies', 'history', 'snapshot'] as const
+export const SCOPED = ['basesEnabled', 'basesPanel', 'basesLease', 'view', 'contracts', 'alerts', 'mode', 'tool', 'supplies', 'currency', 'history', 'snapshot'] as const
 export const scopedKey = (id: string, name: (typeof SCOPED)[number]) => `prun.p.${id}.${name}`
 
 export const PROFILES_KEY = 'prun.profiles'

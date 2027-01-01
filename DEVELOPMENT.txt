@@ -43,7 +43,8 @@ web/src/
   App.tsx                   top-level state, header, menus, import/export wiring
   api.ts, types.ts          static data loaders + re-exports of the fio/ functions, shared types
   useLocalStorage.ts        persisted state hook
-  schedule.ts               contract scheduling (nextDue, sorting, formatDue) + test
+  schedule.ts               contract scheduling (nextDue, periods, done/active split, formatDue) + test
+  currency.ts               currency list/cycling for the top-bar balance + test
   supplies.ts               Supplies tool: baseSupplies (rows, totals), formatSupplies (copy text), settings + test
   alerts.ts                 alert evaluation + outputTotals (header amounts) + test
   materials.ts              material search/displayName + test
@@ -82,7 +83,7 @@ FRONTEND BEHAVIOUR
 ------------------
 Profiles (web/src/profiles.ts): prun.profiles = [{id,user,key}], prun.activeProfile = id. Each profile's
 settings live under prun.p.<id>.<name>, name = basesEnabled (map + top bar), basesPanel (left panel),
-basesLease (manual lease flag), view ({left,right} panel visibility), contracts, alerts, mode (overview|tools), tool (supplies), supplies ({workforceDays,productionDays,leases}), history, snapshot (SCOPED in profiles.ts; delete-profile clears all of them). App renders
+basesLease (manual lease flag), view ({left,right} panel visibility), contracts, alerts, mode (overview|tools), tool (supplies), supplies ({workforceDays,productionDays,leases}), currency (shown top-bar currency, default ICA), history, snapshot (SCOPED in profiles.ts; delete-profile clears all of them). App renders
 <Workspace key={activeId}> so switching remounts and reloads that profile's data. ensureProfiles()
 migrates the old unscoped keys (prun.profile, prun.contracts, ...) into the first profile at startup.
 Switching profiles remounts the workspace, which loads that profile's cached snapshot and syncs with its key.
@@ -118,14 +119,17 @@ Profile export/import (JSON, version 1, current profile only) covers profile, to
 FIO key only exported if the checkbox is ticked; import keeps the existing key if absent.
 
 Header: far left mode button (eye = overview, hammer = tools; tools hides map, panels, material totals and the overview menus);
-then in overview Contracts / Bases / View / Alerts (x); centre = ICA balance (snapshot.ica, from FIO
-/rain/userliquid, WALLET sources with Currency ICA; optional, hidden if unavailable) followed by
+then in overview Contracts / Bases / View / Alerts (x); centre = balance of the chosen currency (currency.ts; ICA by default, click cycles through the others in
+snapshot.currencies; from FIO /rain/userliquid, optional, hidden if unavailable), a splitter, then
 summed stock of currently-output
 materials of enabled bases; right = FIO last-pull indicator (click to resync) + Profile
 (icon only, plus username). Menus close on outside mousedown (capture phase, so picker
 items that re-render don't count as outside) or Esc.
 
-Contracts: {id, side, amount, ticker, price, every, delay, startDate, from?, to?}.
+Contracts: {id, side, amount, ticker, price, every, delay, startDate, from?, to?, who?, doneFor?}.
+who = optional counterparty. doneFor = start day of the schedule period that was checked off (schedule.ts: periodStart,
+isDone, nextOpen, splitContracts); the mark lapses by itself when the next period starts and editing clears it.
+The right panel shows Active and Done sections (done cards dimmed, 'next in Nd').
 Delay may be negative and applies once: first due = startDate + delay, then every N days.
 Saving/editing resets startDate to today. Panel sorted by next due; red outline = buy,
 green = sell; total price is the focal element; weight/volume from cached materials.
