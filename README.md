@@ -45,7 +45,7 @@ Open **https://rad0v4n.github.io/prunco/**. Nothing needs to be installed.
 
 ### First use
 
-1. Click **Profile** (top right), enter your username and API key and press **Save**.
+1. On first visit the app shows only a welcome form. Enter your username and API key and press **Save**. (Later, change them under **Profile**.)
 2. Wait a few seconds. The indicator at the top right changes from `FIO: never` to `FIO: just now`, and your bases appear on the map and in the left panel.
 3. Open **Bases** to choose which bases show on the map, in the left panel and which are leases.
 4. Open **Contracts** and **Alerts** to add your own.

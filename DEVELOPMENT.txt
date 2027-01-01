@@ -40,7 +40,11 @@ web/src/fio/                browser-side FIO code
   sync.ts                   syncNow: pulls FIO, updates history, stores snapshot + history in localStorage
   prices.ts                 getPrices(cx) from /exchange/all with a 5 min memory cache
 web/src/
-  App.tsx                   top-level state, header, menus, import/export wiring
+  App.tsx                   profile list + gate: Onboarding until the profile has user and key, else Workspace
+  hooks/                    useProfileSettings (all per-profile settings), useSnapshot (cache + sync timer), useStaticData,
+                            useClock, useDismiss (outside click / Escape)
+  profileFiles.ts           exportProfile / importProfile (file download, applying a bundle)
+  time.ts                   ago() for the FIO indicator
   api.ts, types.ts          static data loaders + re-exports of the fio/ functions, shared types
   useLocalStorage.ts        persisted state hook
   schedule.ts               contract scheduling (nextDue, periods, done/active split, formatDue) + test
@@ -55,6 +59,8 @@ web/src/
   styles.css                all styling
 web/public/                 prunco.png logo plus favicon-32.png and apple-touch-icon.png derived from it
   components/
+    Workspace.tsx           composes hooks, header, menus, panels and map for one profile
+    Header.tsx, TopTotals.tsx, Toasts.tsx, Onboarding.tsx
     UniverseMap.tsx         SVG map: pan/zoom, labels, arrows, planet view
     Contracts.tsx           right panel (ContractsPanel) + ContractsMenu form (fields paired in rows)
     BasesPanel.tsx          left panel: tables "Own bases" and "Leases"
@@ -137,7 +143,7 @@ Locations are system or planet natural ids.
 
 Alerts: {id, ticker, base(planetId), op eq|lt|gt, amount}; the (x) count = rules currently
 true, computed live from storage. "Refresh alerts" re-syncs FIO and clears dismissals. Triggered alerts also show as
-toasts (.toasts in App.tsx, top centre of the map). Closing one adds its id to an in-memory `dismissed` list (not persisted):
+toasts (Toasts.tsx, top centre of the map). Closing one adds its id to an in-memory `dismissed` list (not persisted):
 it leaves the toasts, the (x) count and the menu list; the rule itself is kept.
 
 Map (UniverseMap.tsx):
