@@ -6,7 +6,8 @@ A companion app for [Prosperous Universe](https://prosperousuniverse.com/). It r
 
 Live at **https://rad0v4n.github.io/prunco/**. It is a static page: everything runs in your browser, which talks to FIO directly and keeps your key, profiles and settings in its own storage. No server sees them.
 
-*Made with AI and not fully reviewed. Compare the numbers with the game.*
+> [!NOTE]
+> This project was made with AI and has not been fully reviewed. Compare its numbers with the game.
 
 ![Prunco showing the universe map, bases panel, contracts panel and top bar](docs/screenshot.png)
 
@@ -69,5 +70,7 @@ npm run dev       # http://localhost:5173/prunco/
 npm test
 npm run build
 ```
+
+Full feature documentation is in [`docs/GUIDE.md`](docs/GUIDE.md).
 
 Refresh the game data with `node scripts/build-static-data.mjs`. See [`DEVELOPMENT.txt`](DEVELOPMENT.txt) for the code layout and design notes.
