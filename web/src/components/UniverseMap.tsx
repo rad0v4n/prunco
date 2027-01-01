@@ -8,6 +8,7 @@ interface Props {
   bases: Base[] // only bases toggled on
   contracts: Contract[]
   materials: Materials
+  highlight?: string | null // material hovered in the top bar: only its arrows stay lit
 }
 
 interface View { scale: number; cx: number; cy: number }
@@ -48,7 +49,7 @@ function Chips({ x, y, tickers, materials }: { x: number; y: number; tickers: st
   )
 }
 
-function Arrow({ a, b, color, id }: { a: [number, number]; b: [number, number]; color: string; id: string }) {
+function Arrow({ a, b, color, id, dim }: { a: [number, number]; b: [number, number]; color: string; id: string; dim?: boolean }) {
   const dx = b[0] - a[0]
   const dy = b[1] - a[1]
   const len = Math.hypot(dx, dy)
@@ -58,12 +59,12 @@ function Arrow({ a, b, color, id }: { a: [number, number]; b: [number, number]; 
   return (
     <line
       x1={a[0] + ux * 8} y1={a[1] + uy * 8} x2={b[0] - ux * 10} y2={b[1] - uy * 10}
-      stroke={color} strokeWidth={1.6} markerEnd={`url(#${id})`} opacity={0.9}
+      stroke={color} strokeWidth={1.6} markerEnd={`url(#${id})`} opacity={dim ? 0.12 : 0.9}
     />
   )
 }
 
-export function UniverseMap({ universe, bases, contracts, materials }: Props) {
+export function UniverseMap({ universe, bases, contracts, materials, highlight }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [view, setView] = useState<View | null>(null)
@@ -202,19 +203,20 @@ export function UniverseMap({ universe, bases, contracts, materials }: Props) {
     return [sx(wx), sy(wy)]
   }
 
-  const greenArrows: { key: string; a: [number, number]; b: [number, number] }[] = []
+  const greenArrows: { key: string; a: [number, number]; b: [number, number]; dim: boolean }[] = []
   for (const a of bases) {
     for (const b of bases) {
-      if (a === b || !a.outputs.some((t) => b.inputs.includes(t))) continue
+      const shared = a.outputs.filter((t) => b.inputs.includes(t))
+      if (a === b || shared.length === 0) continue
       const pa = point(a.planetId)
       const pb = point(b.planetId)
-      if (pa && pb) greenArrows.push({ key: `${a.planetId}>${b.planetId}`, a: pa, b: pb })
+      if (pa && pb) greenArrows.push({ key: `${a.planetId}>${b.planetId}`, a: pa, b: pb, dim: !!highlight && !shared.includes(highlight) })
     }
   }
   const blueArrows = contracts.flatMap((c) => {
     const pa = c.from && point(c.from)
     const pb = c.to && point(c.to)
-    return pa && pb ? [{ key: c.id, a: pa, b: pb }] : []
+    return pa && pb ? [{ key: c.id, a: pa, b: pb, dim: !!highlight && c.ticker !== highlight }] : []
   })
 
   const lanes: string[] = []
@@ -316,8 +318,8 @@ export function UniverseMap({ universe, bases, contracts, materials }: Props) {
           )
         })}
 
-        {greenArrows.map((a) => <Arrow key={a.key} a={a.a} b={a.b} color={GREEN} id="arrow-green" />)}
-        {blueArrows.map((a) => <Arrow key={a.key} a={a.a} b={a.b} color={BLUE} id="arrow-blue" />)}
+        {greenArrows.map((a) => <Arrow key={a.key} a={a.a} b={a.b} color={GREEN} id="arrow-green" dim={a.dim} />)}
+        {blueArrows.map((a) => <Arrow key={a.key} a={a.a} b={a.b} color={BLUE} id="arrow-blue" dim={a.dim} />)}
       </svg>
     </div>
   )

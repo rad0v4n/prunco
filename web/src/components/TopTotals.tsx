@@ -12,10 +12,11 @@ interface Props {
   setCurrency: (c: string) => void
   totals: ReturnType<typeof outputTotals> | null // null hides the materials (tools mode)
   materials: Materials
+  onHighlight: (ticker: string | null) => void
 }
 
 // Centre of the header: the balance (click to switch currency), a splitter and the stock of what the bases make.
-export function TopTotals({ snapshot, currency, setCurrency, totals, materials }: Props) {
+export function TopTotals({ snapshot, currency, setCurrency, totals, materials, onHighlight }: Props) {
   const currencies = currencyList(snapshot)
   const shown = currencies.includes(currency) ? currency : MAIN_CURRENCY
   const balance = snapshot ? balanceOf(snapshot, shown) : undefined
@@ -38,6 +39,7 @@ export function TopTotals({ snapshot, currency, setCurrency, totals, materials }
       {showTotals && totals.map((t) => (
         <HoverTip
           key={t.ticker}
+          onHover={(on) => onHighlight(on ? t.ticker : null)}
           tip={<>
             <span>Now</span><b>{t.amount.toLocaleString()}</b>
             <span>Incoming</span><b className="plus">+{Math.round(t.incoming).toLocaleString()}</b>

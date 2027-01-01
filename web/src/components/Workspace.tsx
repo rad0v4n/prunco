@@ -35,6 +35,7 @@ export function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpda
   const { snapshot, error: fioError, sync } = useSnapshot(profile)
   const now = useClock()
   const [open, setOpen] = useState<MenuName | null>(null)
+  const [highlight, setHighlight] = useState<string | null>(null)
   const [dismissed, setDismissed] = useState<string[]>([])
 
   const allBases = useMemo(() => snapshot?.bases ?? [], [snapshot])
@@ -92,7 +93,7 @@ export function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpda
         profileName={profile.user}
         pulled={ago(snapshot?.lastPull, now)}
         onSync={() => void sync()}
-        totals={<TopTotals snapshot={snapshot} currency={s.currency} setCurrency={s.setCurrency} totals={overview ? totals : null} materials={materials} />}
+        totals={<TopTotals snapshot={snapshot} currency={s.currency} setCurrency={s.setCurrency} totals={overview ? totals : null} materials={materials} onHighlight={setHighlight} />}
         menu={open && menus[open]}
       />
       {error && <div className="banner">{error}</div>}
@@ -110,7 +111,7 @@ export function Workspace({ profile, profiles, onSwitch, onAdd, onRemove, onUpda
           <div className="center">
             <Toasts hits={hits} bases={allBases} materials={materials} onDismiss={dismiss} />
             {universe ? (
-              <UniverseMap universe={universe} bases={activeBases} contracts={s.contracts} materials={materials} />
+              <UniverseMap universe={universe} bases={activeBases} contracts={s.contracts} materials={materials} highlight={highlight} />
             ) : (
               <div className="muted pad">Loading universe…</div>
             )}
